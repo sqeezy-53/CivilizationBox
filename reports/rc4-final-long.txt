@@ -1,0 +1,7 @@
+scenario 0 rng 42 map seed 19443 start 27
+ buildings 23 upgraded 0 housed 42 jobs 13 inside 2 topEpoch 2 year 10 pop 66 peak 66 states 3 pacts 0 wars 0 transfers 0 shortages 0 beasts 351 reigns 3 ms 19
+ buildings 221 upgraded 87 housed 631 jobs 229 inside 26 topEpoch 6 year 100 pop 655 peak 655 states 3 pacts 3 wars 0 transfers 0 shortages 1 beasts 678 reigns 6 ms 1039
+ buildings 564 upgraded 341 housed 1806 jobs 691 inside 104 topEpoch 6 year 500 pop 1822 peak 1828 states 7 pacts 19 wars 16 transfers 8 shortages 1 beasts 434 reigns 100 ms 10317
+ buildings 574 upgraded 348 housed 1550 jobs 549 inside 132 topEpoch 6 year 1000 pop 1566 peak 2054 states 6 pacts 14 wars 20 transfers 9 shortages 0 beasts 451 reigns 251 ms 23590
+ buildings 600 upgraded 371 housed 1203 jobs 460 inside 106 topEpoch 6 year 2600 pop 1206 peak 2054 states 4 pacts 6 wars 44 transfers 17 shortages 1 beasts 437 reigns 671 ms 59026
+ buildings 618 upgraded 386 housed 1530 jobs 505 inside 142 topEpoch 6 year 5000 pop 1544 peak 2054 states 4 pacts 6 wars 56 transfers 22 shortages 1 beasts 351 reigns 1018 ms 120723

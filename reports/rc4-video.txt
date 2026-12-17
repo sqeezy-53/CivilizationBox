@@ -1,0 +1,12 @@
+screenshots/rc4-character-animation.mp4
+stream,1280,720,14.000000,336
+screenshots/rc4-cinematic.mp4
+stream,1280,720,27.000000,648
+screenshots/rc4-city-life.mp4
+stream,1280,720,61.000000,1464
+screenshots/rc4-performance.mp4
+stream,1280,720,14.000000,336
+screenshots/rc4-war-closeup.mp4
+stream,1280,720,26.000000,624
+screenshots/rc4-war-overview.mp4
+stream,1280,720,26.000000,624

@@ -159,14 +159,15 @@ void Game::render() {
                                 Color(255, 204, 120, 150 + int(90 * sin(clock * 2 + p))));
                 }
                 if (t.plant && !t.road && ((t.plant >= 3 && t.plant <= 6) || z > 8)) {
+                    if (t.tree() && z >= 10)
+                        continue;
                     pt += QPointF((int(h % 19) - 9) * .026 * z, (int(h / 20 % 15) - 7) * .029 * z);
                     double scale = (t.plant < 3 || t.plant > 6) ? .92 : 1.55;
                     if (t.age < 14)
                         scale *= .64;
                     if (z > 12)
                         pt.rx() += sin(clock * 1.4 + p) * .04 * z;
-                    if (!t.tree() || z < 10)
-                        stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
+                    stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
                 } else if (t.qty && z > 8) {
                     if (t.ore == Gems)
                         stampImage(art.gem, pt, z * .66);
