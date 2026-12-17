@@ -1,0 +1,4 @@
+build*/
+civilization-box
+screenshots/*
+!screenshots/icon.png

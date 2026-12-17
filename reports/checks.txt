@@ -1,0 +1,81 @@
+PASS deterministic generation
+PASS bounds
+PASS land path
+PASS channel blocks land and allows sailing
+PASS autonomous settlement and state
+PASS needs and couples
+PASS jobs
+PASS paid construction
+PASS production and consumption
+PASS trade
+PASS technology and diplomacy
+PASS birth and ancestry
+PASS round trip
+PASS deterministic continuation
+PASS corrupt save isolation
+PASS file save
+PASS backup
+PASS world rules
+PASS death
+PASS wood shortage blocks building
+PASS building debits material and time
+PASS disable science, births, states
+PASS global temperature
+PASS flood raises humidity
+PASS eruption changes terrain
+PASS population cap
+PASS invalid position rejected
+PASS duplicate id rejected
+PASS negative stock rejected
+PASS independence from unrest
+PASS trade disabled
+PASS trade conserves wood
+PASS cargo waits for ship
+PASS save during voyage
+PASS unload at destination
+PASS hunger switch clears starvation
+PASS ocean has no settlers
+PASS animal habitat
+PASS repeatable continents
+PASS seed changes geography
+PASS sea trade on archipelago
+PASS traits inherited from parents
+PASS walk around buildings
+PASS resident detour reaches goal
+PASS town movement stays off roofs
+45 checks
+PASS create from preview
+PASS paint land
+PASS paint water
+PASS undo
+PASS redo
+PASS place while paused
+PASS run time, build, govern
+PASS manual save and reload
+PASS resume from title
+PASS cursor anchored zoom
+PASS visible resident under cursor
+PASS inspect visible sprite by clicking
+PASS family tab
+PASS life tab
+PASS possession
+PASS pedestrian path planned
+PASS reach destination on pause
+PASS manual step stays put on release
+PASS speed shortcut
+PASS release possession
+PASS hide toolbar
+PASS restore toolbar
+PASS return to inspect shortcut
+PASS city inventory tab
+PASS city technology tab
+PASS political map
+PASS Russian labels
+PASS English labels
+offscreen paint + tick 1920x1080 zoom 5 frames 90 ms 326 pop 2405
+offscreen paint + tick 1920x1080 zoom 18 frames 90 ms 320 pop 2412
+PASS asynchronous generation
+PASS settings persisted
+PASS automatic save
+PASS UI swallows world clicks
+PASS edge-safe copy and paste

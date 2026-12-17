@@ -1,0 +1,299 @@
+#include "game.h"
+
+#include <iostream>
+Game::Game(bool test)
+    : prefs(QSettings::IniFormat, QSettings::UserScope, QCoreApplication::applicationName(), "settings"),
+      testing(test) {
+    setWindowTitle("Civilization Box");
+    setWindowIcon(QIcon(QPixmap::fromImage(art.logo)));
+    setMinimumSize(1024, 600);
+    setMouseTracking(true);
+    setAttribute(Qt::WA_OpaquePaintEvent);
+    folder = (testing ? qApp->property("testPath").toString()
+                      : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)) +
+             "/worlds";
+    QDir().mkpath(folder);
+    preferences(false);
+    resize(prefs.value("resolution", QSize(1280, 720)).toSize());
+    if (opt.border)
+        setWindowFlag(Qt::FramelessWindowHint);
+    if (!testing) {
+        auto platform = QGuiApplication::platformName();
+        if (platform != "offscreen" && platform != "minimal" &&
+            !QCoreApplication::arguments().contains("--no-audio"))
+            audio.init();
+        timer.start();
+        connect(&loop, &QTimer::timeout, this, [this] {
+            double dt = timer.nsecsElapsed() * 1e-9;
+            timer.restart();
+            step(min(.12, dt));
+            update();
+        });
+        loop.setTimerType(Qt::PreciseTimer);
+        loop.start(1000 / opt.fps);
+    }
+}
+void Game::preferences(bool save) {
+    auto get = [&](QString k, auto &v) {
+        if (save)
+            prefs.setValue(k, v);
+        else
+            v = prefs.value(k, v).template value<std::decay_t<decltype(v)>>();
+    };
+#define OPT(x) get(#x, opt.x)
+    OPT(en);
+    OPT(names);
+    OPT(tips);
+    OPT(autosave);
+    OPT(lights);
+    OPT(water);
+    OPT(fx);
+    OPT(border);
+    OPT(notify);
+    OPT(fps);
+    OPT(scale);
+    OPT(sens);
+    OPT(speed);
+    OPT(detail);
+#undef OPT
+    for (int i = 0; i < 5; i++)
+        get("vol" + num(i), opt.vol[i]);
+    for (int i = 0; i < 7; i++)
+        get("key" + num(i), opt.keys[i]);
+    opt.fps = clamp(opt.fps, 20, 240);
+    for (int i = 0; i < 100; i++) {
+        bool v = starred.contains(i);
+        get("star" + num(i), v);
+        if (v)
+            starred.insert(i);
+    }
+    for (int i = 0; i < 10; i++) {
+        bool v = achieved.contains(i);
+        get("medal" + num(i), v);
+        if (v)
+            achieved.insert(i);
+    }
+    if (save) {
+        if (!isFullScreen() && !isMaximized())
+            prefs.setValue("resolution", size());
+        prefs.setValue("fullscreen", isFullScreen());
+        prefs.sync();
+    }
+}
+void Game::sound(int i) {
+    audio.play(i);
+}
+void Game::achievements() {
+    int races = 0, size = 0, age = 0, sea = 0, king = 0;
+    for (auto &t : w.towns)
+        if (t.count) {
+            size = max(size, t.count);
+            races |= 1 << t.race;
+            king += t.state;
+        }
+    for (auto &a : w.people)
+        age = max(age, w.day - a.born);
+    for (auto &l : w.links)
+        sea += l.sea && l.moved > 0;
+    array<bool, 8> cond{!w.towns.empty(), king > 0, size >= 1000,      w.day >= 1000 * Year && king > 0,
+                        races == 15,      sea >= 3, age >= 100 * Year, w.record >= 5000};
+    for (int i = 0; i < 8; i++)
+        if (cond[i] && !achieved.contains(i)) {
+            achieved.insert(i);
+            prefs.setValue("medal" + num(i), true);
+            if (opt.notify)
+                toastMsg(tr2("Открыто достижение", "Achievement unlocked") + "  ★ " + num(i + 1));
+        }
+}
+void Game::begin(int which) {
+    if (pending.valid())
+        return;
+    tutorial = -1;
+    pauseAfterLoad = which < 0;
+    auto gen = [which, c = cfg] {
+        World a;
+        if (which < 0)
+            a.generate(c);
+        else
+            a.scenario(which);
+        return a;
+    };
+    if (testing || ((which >= 0 && which != 5 && which != 11) || (which < 0 && cfg.size < 512))) {
+        start(gen());
+        if (pauseAfterLoad) {
+            rate = 0;
+            tab = 2;
+        }
+        return;
+    }
+    pending = std::async(std::launch::async, gen);
+}
+void Game::step(double dt) {
+    clock += dt;
+    frame++;
+    audio.stream(opt.vol, playing ? w.weather : 0,
+                 playing && w.map[w.at(clamp(int(cx), 0, w.n - 1), clamp(int(cy), 0, w.n - 1))].water());
+    if (pending.valid()) {
+        if (pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            start(pending.get());
+            if (pauseAfterLoad) {
+                rate = 0;
+                tab = 2;
+            }
+        }
+        return;
+    }
+    if (page != Play)
+        return;
+    if (skipEnd) {
+        QElapsedTimer run;
+        run.start();
+        while (w.day < skipEnd && run.elapsed() < 8)
+            w.tick();
+        if (w.day >= skipEnd) {
+            skipEnd = 0;
+            toastMsg(tr2("Время прошло", "Time advanced"));
+        }
+        dirty = true;
+        return;
+    }
+    int dx = int(held.contains(opt.keys[3]) || held.contains(Qt::Key_Right)) -
+             int(held.contains(opt.keys[1]) || held.contains(Qt::Key_Left));
+    int dy = int(held.contains(opt.keys[2]) || held.contains(Qt::Key_Down)) -
+             int(held.contains(opt.keys[0]) || held.contains(Qt::Key_Up));
+    if (!w.controlled || dx || dy)
+        route.clear();
+    if (dx || dy || !route.empty()) {
+        lesson(0);
+        if (auto *a = w.person(w.controlled)) {
+            if (clock >= nextMove) {
+                int j = w.offset(a->pos, dx, dy);
+                if (!route.empty()) {
+                    j = route.back();
+                    route.pop_back();
+                }
+                auto open = [this](int p) { return p >= 0 && w.map[p].land() && w.map[p].road != 3; };
+                if (open(j) && w.dist(a->pos, j) == 1 &&
+                    (!dx || !dy || open(w.offset(a->pos, dx, 0)) || open(w.offset(a->pos, 0, dy)))) {
+                    controlPrev = a->pos;
+                    controlTime = clock;
+                    a->pos = a->prev = j;
+                    dirty = true;
+                } else
+                    route.clear();
+                nextMove = clock + .11;
+            }
+            following = true;
+        } else {
+            watchWar=-1;cinema=false;following = false;
+            cx += dx * dt * 6.6 * opt.speed / zoom;
+            cy += dy * dt * 6.6 * opt.speed / zoom;
+        }
+    }
+    double z = zoom;
+    zoom += min(1., dt * 13) * (target - zoom);
+    if (abs(zoom - target) < .001)
+        zoom = target;
+    cx = clamp(cx + (anchorX - sw / 2) * (1 / z - 1 / zoom), 0., double(w.n));
+    cy = clamp(cy + (anchorY - sh / 2) * (1 / z - 1 / zoom), 0., double(w.n));
+    camera(dt);if (following) {
+        auto *a = w.person(selected);
+        if (a) {
+            auto position = residentPoint(*a);
+            cx += (position.x() - sw / 2) / zoom * min(1., dt * 10);
+            cy += (position.y() - sh / 2) / zoom * min(1., dt * 10);
+        } else
+            following = false;
+    }
+    std::erase_if(particles, [this](auto &b) { return clock - b.t > .57; });
+    acc += dt * speeds[rate] * 4;
+    QElapsedTimer tm;
+    tm.start();
+    int count = 0;
+    while (rate && acc + 1e-10 >= 1 && count++ < 32) {
+        int last = w.log.size();
+        w.tick();
+        dirty = true;
+        acc = max(0., acc - 1);
+        if (w.day % 12 == 0)
+            achievements();
+        if (int(w.log.size()) > last && opt.notify && rate <= 4 && w.log.back().kind != Climate)
+            toastMsg(eventText(w.log.back()));
+        if (int(w.log.size()) > last && w.log.back().kind == Monument)
+            sound(3);
+        if (tm.elapsed() >= 10)
+            break;
+    }
+    if (acc > 32)
+        acc = 32;
+    if (opt.autosave && clock - lastSave >= 120 && dirty)
+        save(0);
+}
+int diagnostics(Game &game, QString dir);
+int motion(Game &game, QString dir);
+int film(Game &,QString);
+int profileGame(Game &a);
+int main(int argc, char **argv) {
+    QApplication app(argc, argv);
+    app.setApplicationName("CivilizationBox");
+    app.setOrganizationName("");
+    bool capture = argc > 2 && QString(argv[1]) == "--motion";
+    bool profile = argc > 1 && QString(argv[1]) == "--profile";
+    bool record=argc>2&&QString(argv[1])=="--film";bool test = record||profile || capture || (argc > 2 && QString(argv[1]) == "--check-ui");
+    if (argc > 1 && QString(argv[1]) == "--smoke") {
+        app.setApplicationName("CivilizationBox-QA");
+        Game game;
+        game.resize(1920, 1080);
+        game.show();
+        QElapsedTimer measure;
+        QTimer::singleShot(600, &game, [&game, &measure] {
+            std::cout << "worlds " << game.folder.toStdString() << " settings "
+                      << game.prefs.fileName().toStdString() << std::endl;
+            if (QFile::exists(game.path(1))) {
+                game.load(1);
+                if (!game.playing) {
+                    qApp->exit(2);
+                    return;
+                }
+                std::cout << "resumed day " << game.w.day << " people " << game.w.people.size() << std::endl;
+            } else {
+                World initial;
+                initial.scenario(4);
+                game.start(std::move(initial));
+                game.save(1);
+                std::cout << "saved day " << game.w.day << " people " << game.w.people.size() << std::endl;
+            }
+            game.rate = 2;
+            game.paints = 0;
+            measure.start();
+        });
+        QTimer::singleShot(4100, &game, [&game, &measure] {
+            std::cout << "platform " << QGuiApplication::platformName().toStdString() << " audio "
+                      << bool(game.audio.io) << " continued to " << game.w.day << " frames " << game.paints
+                      << " ms " << measure.elapsed() << " width " << game.width() << " height "
+                      << game.height() << std::endl;
+            qApp->quit();
+        });
+        return app.exec();
+    }
+    QTemporaryDir scratch(QDir::tempPath() + "/cbox-XXXXXX");
+    if (test) {
+        if (!scratch.isValid())
+            return 2;
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, scratch.path());
+        app.setProperty("testPath", scratch.path());
+    }
+    Game game(test);
+    if(record)return film(game,argv[2]);
+    if (profile)
+        return profileGame(game);
+    if (capture)
+        return motion(game, argv[2]);
+    if (test)
+        return diagnostics(game, argv[2]);
+    if (game.prefs.value("fullscreen", false).toBool())
+        game.showFullScreen();
+    else
+        game.show();
+    return app.exec();
+}

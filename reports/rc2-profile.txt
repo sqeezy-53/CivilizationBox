@@ -1,0 +1,9 @@
+speed 1 days 7 ms 0
+speed 5 days 40 ms 15
+speed 10 days 80 ms 24
+speed 25 days 200 ms 38
+speed 50 days 400 ms 90
+territory 20 ms 0
+layer 0 avg 7.86299 p99 10.1859 low1 equivalent 84.7634
+territory 20 ms 10
+layer 1 avg 9.29817 p99 11.533 low1 equivalent 82.975

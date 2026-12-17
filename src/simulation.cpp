@@ -1,0 +1,497 @@
+#include "world.h"
+Person *World::person(int id) {
+    auto i =
+        std::lower_bound(people.begin(), people.end(), id, [](const Person &a, int j) { return a.id < j; });
+    return i != people.end() && i->id == id ? &*i : nullptr;
+}
+void World::spawn(int p, int race, int count) {
+    if (p < 0 || p >= n * n || !map[p].land())
+        return;
+    int city = near(p, 13, race);
+    int spread = count > 24 ? 5 : count > 2 ? 2 : 0;
+    while (count-- > 0 && int(people.size()) < cap) {
+        Person a;
+        a.id = next++;
+        a.pos = a.prev = arrival(p, a.id, spread);
+        a.race = race;
+        a.born = day - Year * (17 + rnd(21)) - rnd(Year);
+        a.family = a.id;
+        a.trait = rnd(12);
+        a.gift = rnd(100) < 2;
+        a.town = city;
+        a.job = rnd(11);
+        if (city >= 0)
+            towns[city].count++;
+        people.push_back(a);
+    }
+}
+void World::found(int p, int race, int count) {
+    if (towns.size() >= 512 || p < 0 || !map[p].land())
+        return;
+    Town t;
+    t.pos = p;
+    t.race = race;
+    t.born = day;
+    t.realm = towns.size();
+    t.custom = (race + rnd(2) * 4);
+    t.name = pname(t.realm + 100, race, 0) + array<QString, 4>{"ford", "lune", "heim", "kar"}[race];
+    for (auto &x : towns)
+        if (x.name == t.name)
+            t.name += QString::number(t.realm + 1);
+    t.stock[Wood] = 36;
+    t.stock[Stone] = 24;
+    t.stock[Food] = max(65, count * 5);
+    t.stock[Tools] = 5;
+    t.count = 1;
+    towns.push_back(t);
+    event(Founded, t.realm);
+    map[p].road = 1;
+    map[p].plant = 0;
+    mark(p);
+    spawn(p, race, count);
+    towns.back().count--;
+}
+void World::census() {
+    for (auto &t : towns)
+        t.count = 0;
+    for (auto &a : people)
+        if (a.town >= 0)
+            towns[a.town].count++;
+}
+void World::citizens() {
+    beginTraffic();
+    int available = cap - int(people.size());
+    vector<vector<int>> singles(towns.size());
+    vector<Person> children;
+    vector<array<int, 12>> jobs(towns.size());
+    for (auto &a : people)
+        if (a.town >= 0 && a.job < Child)
+            jobs[a.town][a.job]++;
+    for (auto &a : people) {
+        a.prev = a.pos;
+        if (a.town < 0) {
+            int i = near(a.pos, 13, a.race);
+            if (i < 0) {
+                int p = suitable(a.pos, a.race, 4);
+                if (p < 0) {
+                    a.hp -= 5;
+                    continue;
+                }
+                if (towns.size() < 512) {
+                    found(p, a.race, 0);
+                    i = towns.size() - 1;
+                    singles.emplace_back();
+                    jobs.push_back({});
+                } else
+                    continue;
+            }
+            a.town = i;
+            towns[i].count++;
+            if (a.job < Child)
+                jobs[i][a.job]++;
+        }
+        auto &t = towns[a.town];
+        if (!rules[Ageing])
+            a.born++;
+        int age = (day - a.born) / Year;
+        if (!map[a.pos].land()) {
+            int j = suitable(a.pos, a.race, 4);
+            if (j >= 0)
+                a.pos = j;
+            else {
+                a.hp -= 7;
+                continue;
+            }
+        }
+        if (rules[Ageing] &&
+            age > 69 + int(hash32(a.id) % 22) + (a.gift ? 26 : 0) + (t.knows(Medicine) ? 6 : 0))
+            a.hp -= 4;
+        if (!rules[Hunger])
+            a.hunger = 0;
+        else
+            a.hunger = min(100, a.hunger + (age < 14 ? 2 : 3));
+        if (a.hunger >= 94)
+            a.hp -= a.race == 3 || a.trait == 6 ? 1 : 2;
+        if (a.hp <= 0)
+            continue;
+        if (a.job == King && !t.state) {
+            a.job = Guard;
+            t.leader = 0;
+        }
+        if (a.job == Doctor && t.b[Hospital] && day % 8 == 0 && t.stock[Food] > t.count) {
+            for (int j = 0; j < 4; j++) {
+                auto &patient = people[rnd(people.size())];
+                if (patient.town == a.town && patient.hp > 0 && patient.hp < 96) {
+                    patient.hp += 4;
+                    break;
+                }
+            }
+        }
+        a.mood =
+            clamp(99 - a.hunger / 2 - t.unrest / 2 + (t.b[Temple] + t.b[Garden]) * 5 - (a.home < 0 ? 15 : 0),
+                  0, 100);
+        if (a.home < 0 && t.b[House]) {
+            int best = INT_MAX;
+            for (int j = 0; j < int(t.houses.size()); j++) {
+                if (t.houses[j].kind != House)
+                    continue;
+                int score = hash32(a.family + j * 827u) % 4096;
+                if (score < best) {
+                    best = score;
+                    a.home = j;
+                }
+            }
+        }
+        if (a.mate) {
+            auto *m = person(a.mate);
+            if (!m || m->mate != a.id || m->town != a.town)
+                a.mate = 0;
+        }
+        if (age >= 17 && age <= 49 && a.job != Child && !a.mate)
+            singles[a.town].push_back(a.id);
+        if (a.mate && a.mate < a.id && age >= 18 && age < 49 && rules[Birth] && available > 0 &&
+            t.count < t.beds() && t.stock[Food] > t.count && rnd(174) < fast) {
+            Person *b = person(a.mate);
+            if (b && b->town == a.town && day - b->born < Year * 52) {
+                Person c;
+                c.id = next++;
+                c.town = a.town;
+                c.pos = c.prev = traffic[a.pos] >= 2 ? arrival(a.pos, c.id, 1) : a.pos;
+                if (c.pos == a.pos && traffic[a.pos] < 2)
+                    traffic[a.pos]++;
+                c.race = a.race;
+                c.pa = a.id;
+                c.pb = b->id;
+                c.family = b->family;
+                c.gen = max(a.gen, b->gen) + 1;
+                c.born = day;
+                c.trait = rnd(6) ? (rnd(2) ? a.trait : b->trait) : rnd(12);
+                c.gift = rnd(200) == 0 || ((a.gift || b->gift) && !rnd(3));
+                children.push_back(c);
+                births++;
+                t.count++;
+                available--;
+            }
+        }
+        if (age == 14 && (day - a.born) % Year == 0 && rnd(5) == 0)
+            a.trait = rnd(12);
+        if (age >= 14 && a.job != King && (a.job == Child || ((day + a.id) % 48 == 0) || day - t.born < 2)) {
+            auto &j = jobs[a.town];
+            if (a.job < Child)
+                j[a.job]--;
+            int best = -1, score = -100000;
+            for (int k = 0; k < 11; k++) {
+                int need = array<int, 11>{29, 13, 13, 12, 4, 5, 4, 5, 7, 4, 4}[k];
+                if (k == Farmer && t.stock[Food] < t.count * 2)
+                    need += 25;
+                if (k == Fisher && !t.b[Port])
+                    need = 0;
+                int v = need * t.count - 100 * j[k] + rnd(60) + (k == Scholar && a.trait == 7 ? 65 : 0);
+                if (v > score) {
+                    score = v;
+                    best = k;
+                }
+            }
+            a.job = best;
+            j[best]++;
+            a.goal = -1;
+        }
+        if (a.hunger > 54 && t.spend(Food, 1)) {
+            a.hunger -= 52;
+            a.act = Eating;
+            a.hp = min(100, a.hp + 2);
+            continue;
+        }
+        if(!delegates.isEmpty()&&delegates.contains(a.id)){
+            int key=delegates.value(a.id);auto &c=wars[key/16];int j=key%16;
+            int age=day-c.start;
+            a.act=age<4||((age+j)%25>=21)?Resting:Working;
+            a.energy=clamp(a.energy+(a.act==Resting?5:-1),0,100);
+            if(age>=4&&a.act!=Resting){a.goal=c.posts[j];a.pos=approach(a,a.goal);}
+            continue;
+        }
+        if (a.id == controlled) {
+            a.act = Steered;
+            continue;
+        }
+        int home = a.home >= 0 ? t.houses[a.home].pos : t.pos;
+        if ((a.energy < 68 && (day + a.id % 5) % 48 == 39 && !a.amount) || a.energy < 12 ||
+            (a.act == Resting && a.energy < 94)) {
+            a.act = Resting;
+            a.energy = min(100, a.energy + 12);
+            a.pos = approach(a, home, 1);
+            continue;
+        }
+        a.energy = max(0, a.energy - (a.trait == 9 || a.race == 3 ? 1 : 2));
+        if (!a.amount && (day + a.id % 5) % 24 == (a.trait == 3 ? 15 : 16) && a.mate) {
+            auto *partner = person(a.mate);
+            if (partner && dist(a.pos, partner->pos) <= 3) {
+                a.act = Talking;
+                a.mood = 100;
+                a.pos = approach(a, partner->pos, 1);
+                partner->energy = min(100, partner->energy + 2);
+                continue;
+            }
+        }
+        if (a.job == Child) {
+            a.act = Playing;
+            if (t.b[School] && !rnd(20))
+                a.skill = min(99, a.skill + 1);
+            if (a.goal < 0 || a.pos == a.goal || (day + a.id) % 11 == 0) {
+                int j = offset(home, rnd(9) - 4, rnd(9) - 4);
+                a.goal = (j >= 0 && map[j].land() && map[j].road != 3) ? j : home;
+            }
+            if ((day + a.id) % 3 != 0)
+                a.pos = approach(a, a.goal, map[a.goal].road == 3 ? 1 : 0);
+            continue;
+        }
+        work(a, t);
+    }
+    for (auto &v : singles)
+        for (size_t k = 1; k < v.size(); k += 2) {
+            auto &a = *person(v[k]);
+            auto &b = *person(v[k - 1]);
+            if (a.family != b.family && (!a.pa || a.pa != b.pa) && (!a.pb || a.pb != b.pb)) {
+                a.mate = b.id;
+                b.mate = a.id;
+            }
+        }
+    std::erase_if(people, [&](auto &a) {
+        if (a.hp > 0)
+            return false;
+        dead.push_back({a.id, a.race, a.pa, a.pb, a.family, a.born, day, a.gen});
+        if (a.id == controlled)
+            controlled = 0;
+        return true;
+    });
+    while (dead.size() > 120000)
+        dead.erase(dead.begin(), dead.begin() + 5000);
+    people.insert(people.end(), children.begin(), children.end());
+    census();
+    for (auto &a : people)
+        if (a.mate && !person(a.mate))
+            a.mate = 0;
+}
+void World::ecology() {
+    for (int i = 0; i < min(n * n / 220, 3000); i++) {
+        int p = rnd(n * n);
+        auto &t = map[p];
+        if (!t.land() || t.road)
+            continue;
+        if (t.g == Swamp && t.m < 42) {
+            t.g = Plain;
+            mark(p);
+        }
+        if (t.g == Plain && temp(p) > 75 && t.m < 20) {
+            t.g = Grassland;
+            t.f = min(45, int(t.f));
+            mark(p);
+        }
+        if (t.g == Grassland && t.m > 64 && temp(p) < 70) {
+            t.g = Plain;
+            t.f = max(55, int(t.f));
+            mark(p);
+        }
+        if (weather == 1 || weather == 4)
+            t.m = min(100, t.m + 7);
+        if (weather == 3)
+            t.m = max(0, t.m - 6);
+        if (t.plant) {
+            if (++t.age > 220 || temp(p) > 106 || temp(p) < -22) {
+                t.plant = 0;
+                t.age = 0;
+                mark(p);
+            } else if (rules[Spread] && t.age > 50 && t.m > 25 && !rnd(4)) {
+                int j = offset(p, rnd(5) - 2, rnd(5) - 2);
+                if (j >= 0 && map[j].land() && !map[j].plant && !map[j].road && rnd(100) < map[j].f) {
+                    map[j].plant = t.plant;
+                    map[j].age = 1;
+                    mark(j);
+                }
+            }
+        } else if (rules[Spread] && rnd(1000) < t.f) {
+            t.plant = 1 + rnd(3);
+            t.age = 0;
+            mark(p);
+        }
+    }
+    vector<Beast> kids;
+    QHash<int, int> prey;
+    array<int, 11> density{};
+    for (auto &b : beasts)
+        density[b.type]++;
+    for (int i = 0; i < int(beasts.size()); i++)
+        if (beasts[i].type < 4)
+            prey[(beasts[i].pos / n / 5) * n + (beasts[i].pos % n / 5)] = i;
+    for (auto &b : beasts) {
+        if (b.energy <= 0)
+            continue;
+        b.prev = b.pos;
+        b.age++;
+        bool aquatic = b.type == 8, pred = b.type >= 4 && b.type <= 6;
+        if (!rnd(season() == 3 ? 2 : 3))
+            b.energy--;
+        if (pred) {
+            int j = prey.value((b.pos / n / 5) * n + (b.pos % n / 5), -1);
+            if (j >= 0 && beasts[j].energy > 0 && b.energy < 75) {
+                b.pos = walk(b.pos, beasts[j].pos);
+                if (dist(b.pos, beasts[j].pos) <= 1) {
+                    beasts[j].energy = 0;
+                    b.energy = 105;
+                }
+                continue;
+            }
+        }
+        if (!rnd(2)) {
+            int best = b.pos, score = -1000;
+            for (int k = 0; k < 4; k++) {
+                int p = offset(b.pos, rnd(3) - 1, rnd(3) - 1);
+                if (p < 0 || !(aquatic ? map[p].water() : map[p].land()))
+                    continue;
+                int v = (b.type < 4 && prey.contains((p / n / 5) * n + (p % n / 5)) ? 6 : 0) +
+                        (b.type == 9 && map[p].g == Desert ? 15 : 0) + rnd(30) -
+                        abs(temp(p) - (b.type == 9 ? 75 : 46)) +
+                        (map[p].plant && !pred && b.energy < 75 ? 40 : 0);
+                if (v > score) {
+                    score = v;
+                    best = p;
+                }
+            }
+            b.pos = best;
+        }
+        auto &t = map[b.pos];
+        if (aquatic != t.water())
+            b.energy -= 12;
+        if (!pred && b.energy < 80 && ((aquatic && t.water()) || t.plant)) {
+            b.energy += 17;
+            if (t.plant && !rnd(6)) {
+                t.plant = 0;
+                mark(b.pos);
+            }
+        }
+        if (rules[Breed] && density[b.type] < max(8, min(900, n * n / (aquatic ? 270 : 600))) &&
+            b.energy > 60 && b.age > 60 && rnd(420) < (pred ? 1 : 2) &&
+            beasts.size() + kids.size() < size_t(min(9000, n * n / 80))) {
+            density[b.type]++;
+            kids.push_back({next++, b.pos, b.pos, b.type, 65, 0});
+            b.energy -= 19;
+        }
+    }
+    std::erase_if(beasts, [](auto &b) { return b.energy <= 0 || b.age > 720; });
+    beasts.insert(beasts.end(), kids.begin(), kids.end());
+}
+void World::collect() {
+    Sample h{};
+    h.day = day;
+    h.value[0] = people.size();
+    for (auto &a : people)
+        h.value[a.race + 1]++;
+    for (auto &t : towns) {
+        if (t.count) {
+            h.value[5] += t.state;
+            h.value[6]++;
+            h.value[9] += t.wealth;
+            h.value[12] += std::popcount(unsigned(t.tech));
+        }
+        for (int i = 0; i < Resources; i++) {
+            h.stock[i] += t.stock[i];
+            h.made[i] += t.made[i];
+            h.used[i] += t.used[i];
+        }
+        t.made = {};
+        t.used = {};
+    }
+    h.value[7] = births;
+    births = 0;
+    h.value[8] = history.empty() ? 0 : h.value[0] - history.back().value[0];
+    h.value[10] = beasts.size();
+    for (int i = 0; i < 256; i++)
+        h.value[11] += temp(hash32(i) % map.size());
+    h.value[11] = h.value[11] / 256 - 35;
+    h.value[13] = links.size();
+    history.push_back(h);
+    if (history.size() > 8000)
+        history.erase(history.begin(), history.begin() + 400);
+    if (h.value[0] >= record + 25) {
+        record = h.value[0];
+        event(Record, -1, record);
+    }
+}
+
+void World::disaster(int p, bool lava) {
+    if (p < 0 || p >= n * n)
+        return;
+    int r = lava ? 5 : 3;
+    for (int y = -r; y <= r; y++)
+        for (int x = -r; x <= r; x++) {
+            int j = offset(p, x, y);
+            if (j < 0 || map[j].road || x * x + y * y > r * r - rnd(4))
+                continue;
+            auto &u = map[j];
+            if (lava) {
+                if (u.water())
+                    continue;
+                u.g = (abs(x) + abs(y) < 3 ? Lava : Hill);
+                u.t = 92;
+                u.m = 8;
+                u.f = 5;
+                u.plant = 0;
+                if (rnd(4) == 0) {
+                    u.ore = Iron;
+                    u.qty = 12 + rnd(47);
+                }
+            } else {
+                if (!u.land() || u.h > 58)
+                    continue;
+                u.g = Swamp;
+                u.m = 100;
+                u.f = 90;
+                u.plant = 0;
+            }
+            mark(j);
+        }
+    event(lava ? Eruption : Flood, -1, 0, p);
+    std::erase_if(links, [this](auto &l) {
+        if (l.sea)
+            return false;
+        for (int j : l.route)
+            if (!map[j].land())
+                return true;
+        return false;
+    });
+}
+void World::tick() {
+    day++;
+    if (day % 12 == 1 && rules[Weather]) {
+        weather = rnd(10) < 5 ? 0 : season() == 3 ? 2 : 1 + rnd(5);
+        if (weather)
+            event(Climate, -1, weather);
+    }
+    if (!rules[Weather])
+        weather = 0;
+    if (rules[Weather] && day % Year == 1) {
+        for (int i = 0; i < 256; i++) {
+            int p = rnd(n * n);
+            auto &u = map[p];
+            if (weather == 4 && u.land() && u.h < 55 && !u.road) {
+                disaster(p, false);
+                break;
+            }
+            if (u.g == Lava && !rnd(9)) {
+                disaster(p, true);
+                break;
+            }
+        }
+    }
+    ecology();
+    citizens();
+    economy();
+    for (auto &l : links)
+        sail(l);
+    if (day % 12 == 0)
+        politics();
+    else if (!rules[Conflict] || laws[Pacifist])
+        enforce();
+    if (day % Year == 0)
+        collect();
+}

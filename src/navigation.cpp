@@ -1,0 +1,154 @@
+#include "world.h"
+
+// One congestion snapshot per day. Counts include earlier reservations in this tick.
+// Rebuilt from citizen positions after loading, never part of the save format.
+void World::beginTraffic() {
+    if (traffic.size() != map.size()) {
+        traffic.assign(map.size(), 0);
+        trafficCells.clear();
+    }
+    for (int p : trafficCells)
+        traffic[p] = 0;
+    trafficCells.clear();
+    for (auto &a : people)
+        if (!traffic[a.pos]++)
+            trafficCells.push_back(a.pos);
+}
+int World::approach(Person &a, int dest, int reach) {
+    int p = a.pos;
+    if (dest < 0 || dist(p, dest) <= reach)
+        return p;
+    int x = p % n, y = p / n, tx = dest % n, ty = dest / n;
+    auto length = [&](int nx, int ny) {
+        int dx = abs(nx - tx), dy = abs(ny - ty);
+        return max(dx, dy) * 10 + min(dx, dy) * 4;
+    };
+    auto open = [&](int j) { return j >= 0 && map[j].land() && map[j].road != 3; };
+    int base = length(x, y), best = p, minimum = base + 24;
+    // Prefer streets, discourage traffic through a packed plaza and avoid cutting corners.
+    for (int dir = 0; dir < 8; dir++) {
+        int index = (dir + (a.id & 7)) & 7;
+        int dx = array<int, 8>{0, 1, 1, 1, 0, -1, -1, -1}[index],
+            dy = array<int, 8>{-1, -1, 0, 1, 1, 1, 0, -1}[index];
+        int j = at(x + dx, y + dy);
+        if (!open(j))
+            continue;
+        if (dx && dy && !open(at(x + dx, y)) && !open(at(x, y + dy)))
+            continue;
+        int score = length(x + dx, y + dy) + (dx && dy ? 4 : 0) - (map[j].road ? 5 : 0) +
+                    min(22, int(traffic[j]) * 10);
+        if (score < minimum) {
+            minimum = score;
+            best = j;
+        }
+    }
+    // A small bounded detour is enough for the gaps between blocks, riverbanks and headlands.
+    if (best == p || length(best % n, best / n) >= base) {
+        struct Hop {
+            int x, y, first;
+        };
+        array<Hop, 121> queue;
+        int count = 1;
+        queue[0] = {0, 0, -1};
+        bool seen[121]{};
+        seen[60] = true;
+        bool solved = false;
+        for (int k = 0; k < count && !solved; k++) {
+            auto cur = queue[k];
+            for (int d = 0; d < 4; d++) {
+                int dx = cur.x + array<int, 4>{1, 0, -1, 0}[d], dy = cur.y + array<int, 4>{0, 1, 0, -1}[d];
+                if (abs(dx) > 5 || abs(dy) > 5)
+                    continue;
+                int key = 60 + dx + 11 * dy;
+                if (seen[key])
+                    continue;
+                seen[key] = true;
+                int j = at(x + dx, y + dy);
+                if (!open(j))
+                    continue;
+                int first = k == 0 ? j : cur.first;
+                if (length(x + dx, y + dy) < base) {
+                    best = first;
+                    solved = true;
+                    break;
+                }
+                queue[count++] = {dx, dy, first};
+            }
+        }
+        if (!solved && best != p && length(best % n, best / n) > base)
+            return p;
+    }
+    if (best == p)
+        return p;
+    if (traffic[best] >= 2 && traffic[best] >= traffic[p])
+        return p;
+    if (traffic[p])
+        traffic[p]--;
+    if (!traffic[best]++)
+        trafficCells.push_back(best);
+    return best;
+}
+
+int World::arrival(int p, int id, int radius) {
+    if (!radius)
+        return p;
+    int best = p, low = INT_MAX;
+    for (int k = 0; k < 32; k++) {
+        U v = hash32(U(id) * 37 + k);
+        int q = offset(p, int(v % (2 * radius + 1)) - radius, int((v >> 12) % (2 * radius + 1)) - radius);
+        if (q < 0 || !map[q].land() || map[q].road == 3)
+            continue;
+        int load = traffic.empty() ? 0 : traffic[q];
+        if (load < low) {
+            best = q;
+            low = load;
+            if (!load)
+                break;
+        }
+    }
+    if (!traffic.empty() && !traffic[best]++)
+        trafficCells.push_back(best);
+    return best;
+}
+#include <queue>
+// Bounded least-cost street. Reusing an existing street is cheaper than clearing a new one.
+vector<int> World::street(int a, int b, bool bridge) const {
+    using Entry = std::pair<int, int>;
+    std::priority_queue<Entry, vector<Entry>, std::greater<Entry>> queue;
+    constexpr int width = 65;
+    array<int, width * width> from, price;
+    price.fill(INT_MAX);
+    auto idx = [&](int p) { return (p / n - a / n + 32) * width + p % n - a % n + 32; };
+    price[idx(a)] = 0;
+    queue.emplace(0, a);
+    while (!queue.empty()) {
+        auto [cost, p] = queue.top();
+        queue.pop();
+        if (cost != price[idx(p)])
+            continue;
+        if (p == b) {
+            vector<int> result;
+            while (p != a) {
+                result.push_back(p);
+                p = from[idx(p)];
+            }
+            return result;
+        }
+        for (int d : {1, -1, n, -n}) {
+            int q = p + d;
+            if (q < 0 || q >= n * n || dist(q, p) > 1 || dist(a, q) > 32)
+                continue;
+            auto &u = map[q];
+            if (u.road == 3 || (!u.land() && !(u.water() && bridge)))
+                continue;
+            int next = cost + (u.road ? 2 : u.water() ? 28 : u.plant ? 9 : 7) + abs(int(u.h) - map[p].h) / 3;
+            int j = idx(q);
+            if (next >= price[j])
+                continue;
+            from[j] = p;
+            price[j] = next;
+            queue.emplace(next, q);
+        }
+    }
+    return {};
+}

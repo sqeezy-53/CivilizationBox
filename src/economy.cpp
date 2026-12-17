@@ -1,0 +1,732 @@
+#include "world.h"
+void World::work(Person &a, Town &t) {
+    if (a.amount) {
+        a.act = Hauling;
+        if (a.goal < 0 || !map[a.goal].land()) {
+            a.goal = t.pos;
+            int closest = dist(a.pos, t.pos) + 4;
+            int facility = a.cargo == Wood ? Mill : a.cargo == Stone || a.cargo == Iron ? Mine : Market;
+            for (auto &h : t.houses)
+                if (h.kind == Store || h.kind == facility || h.kind == Farm) {
+                    if (h.kind == Farm && a.job != Farmer)
+                        continue;
+                    int d = dist(h.pos, a.pos);
+                    if (d < closest) {
+                        closest = d;
+                        a.goal = h.pos;
+                    }
+                }
+        }
+        a.pos = approach(a, a.goal, 1);
+        if (dist(a.pos, a.goal) <= 1) {
+            t.add(a.cargo, a.amount);
+            a.amount = 0;
+            a.goal = -1;
+        } else if ((day + a.id) % 16 == 0) {
+            // Isolated outposts can leave parcels for a local collector.
+            if (dist(a.pos, t.pos) <= 4) {
+                t.add(a.cargo, a.amount);
+                a.amount = 0;
+            }
+            a.goal = -1;
+        }
+        return;
+    }
+    a.act = Working;
+    if (a.goal < 0 || !map[a.goal].land() || (a.job == Builder && t.site >= 0 && a.goal != t.site)) {
+        a.goal = t.pos;
+        int best = -100;
+        int range = a.job == Scout ? 16 : a.job == Miner || a.job == Logger ? 10 : 6;
+        for (int k = 0; k < 8; k++) {
+            int j = offset(t.pos, rnd(2 * range + 1) - range, rnd(2 * range + 1) - range);
+            if (j < 0 || !map[j].land() || map[j].road == 3)
+                continue;
+            auto &u = map[j];
+            int v = (j == a.avoid ? -90 : 0) + rnd(15) - dist(j, a.pos) - min(12, int(traffic[j]) * 4) +
+                    (a.job == Logger && u.plant >= 2 && u.age >= 15 ? 65
+                     : a.job == Miner && u.qty                      ? 65
+                     : a.job == Farmer                              ? u.f
+                                                                    : 0);
+            if (v > best) {
+                best = v;
+                a.goal = j;
+            }
+        }
+        if (a.job == Builder && t.site >= 0)
+            a.goal = t.site;
+        int facility = array<int, 12>{Farm,   -1, -1,      -1,       Port, Workshop,
+                                      Market, -1, Library, Hospital, -1,   Palace}[a.job];
+        if (facility >= 0 && (a.job != Farmer || rnd(4) != 0)) {
+            int choices = 0;
+            for (auto &h : t.houses)
+                if (h.kind == facility && !rnd(++choices))
+                    a.goal = h.pos;
+        }
+    }
+    int reach = map[a.goal].road == 3 || a.goal == t.site ? 1 : 0;
+    if (dist(a.pos, a.goal) > reach) {
+        a.pos = approach(a, a.goal, reach);
+        if (a.pos == a.prev || a.pos == a.last)
+            a.blocked++;
+        else
+            a.blocked = 0;
+        a.last = a.prev;
+        if (a.blocked >= 4) {
+            a.avoid = a.goal;
+            a.goal = -1;
+            a.blocked = 0;
+            a.taskEnd = day + 2;
+            return;
+        }
+        if (a.goal < 0 || dist(a.pos, a.goal) > reach)
+            return;
+    }
+    if (a.taskEnd <= day) {
+        a.taskEnd = day + 2 + (a.id % 2);
+        return;
+    }
+    if (day + 1 < a.taskEnd)
+        return;
+    a.taskEnd = 0;
+    a.goal = -1;
+    auto &u = map[a.pos];
+    int power = 1 + (a.trait == 1 || a.trait == 8 || a.gift || a.skill > 75 || t.stock[Tools] > 10 ||
+                     (a.trait == 10 && !rnd(3)));
+    if (a.trait == 2 && !rnd(3))
+        return;
+    if (!rnd(10))
+        a.skill = min(a.skill + 1, 100);
+    auto carry = [&](int i, int q) {
+        a.cargo = i;
+        a.amount = q;
+        a.goal = -1;
+    };
+    switch (a.job) {
+    case Farmer: {
+        int value = (u.f * 2 + u.m) / 3 + (t.b[Farm] ? 25 : 0) + (t.knows(Agriculture) ? 13 : 0) +
+                    (a.race == 1 ? 14 : 0) + t.b[Well] * 8 +
+                    (weather == 1   ? 16
+                     : weather == 3 ? -35
+                                    : 0);
+        if (temp(a.pos) < 8 || temp(a.pos) > 94)
+            value /= 3;
+        if (weather == 4 && u.g == Swamp)
+            value /= 3;
+        if (rnd(110) < max(18, value))
+            carry(rnd(3) ? Grain : Veg, 1 + power + (t.b[Farm] > 1));
+        break;
+    }
+    case Logger:
+        if (u.plant >= 2 && u.age >= 15) {
+            carry(Wood, 4 + power + t.b[Mill] * 2);
+            u.plant = 0;
+            mark(a.pos);
+        } else if (!rnd(3) && rules[Spread] && u.f > 10 && !u.road) {
+            u.plant = 3;
+            u.age = 0;
+            mark(a.pos);
+        }
+        break;
+    case Miner:
+        if (u.qty) {
+            int q = min<int>(u.qty, power + (t.race == 2 ? 3 : 1) + t.b[Mine]);
+            u.qty -= q;
+            carry(u.ore, q);
+            mark(a.pos);
+        } else if (u.h > 53 && !rnd(3)) {
+            u.h--;
+            carry(Stone, 2 + t.b[Mine]);
+            mark(a.pos);
+        }
+        break;
+    case Builder:
+        if (t.site >= 0 && dist(a.pos, t.site) > 1)
+            break;
+        t.labor += power + (t.knows(Engineering) ? 2 : 0) + (a.trait == 11);
+        break;
+    case Fisher:
+        if (t.b[Port] && weather != 2 && std::any_of(t.houses.begin(), t.houses.end(), [&](auto &h) {
+                return h.kind == Port && dist(a.pos, h.pos) <= 1;
+            }))
+            carry(Fish, power + 1);
+        break;
+    case Maker:
+        if (t.b[Workshop] && t.stock[Iron] && t.stock[Wood] && t.stock[Tools] < t.count) {
+            t.spend(Iron, 1);
+            t.spend(Wood, 1);
+            t.add(Tools, 1 + t.knows(Metal));
+        } else if (t.stock[Veg] > 5 && t.spend(Veg, 2))
+            t.add(Cloth, 1);
+        break;
+    case Trader:
+        if (t.b[Market] && t.stock[Cloth] > 3 && t.spend(Cloth, 1))
+            t.wealth = min(1000000, t.wealth + 1);
+        break;
+    case Scout:
+        if (u.plant == 6 || u.plant == 7) {
+            carry(Food, 2);
+            u.plant = 0;
+            mark(a.pos);
+        } else if (u.g >= Fairy && u.plant) {
+            carry(Mana, 1);
+            u.plant = 0;
+            mark(a.pos);
+        }
+        break;
+    case Scholar:
+        if (rules[Science] && t.tech < 1023)
+            t.research += power + t.b[Library] + t.b[School] + (a.trait == 0);
+        break;
+    case Doctor:
+        if (t.b[Hospital] && t.stock[Food] > t.count)
+            a.hp = min(100, a.hp + 5);
+        break;
+    case Guard:
+        if (t.unrest > 0 && !rnd(a.trait == 5 ? 3 : 6))
+            t.unrest--;
+        break;
+    case King:
+        t.labor++;
+        break;
+    }
+}
+void World::build(int i) {
+    auto &t = towns[i];
+    if (t.plan < 0) {
+        if (t.houses.size() >= 256)
+            return;
+        int k = -1;
+        if (!t.b[Farm])
+            k = Farm;
+        else if (t.beds() < t.count + 9 || !t.b[House])
+            k = House;
+        else {
+            for (auto j : {Store, Well, Mill, Mine, Workshop, Market, Port, Library, Temple, School, Hospital,
+                           Palace, Garden}) {
+                if (t.b[j] || (j == Port && !t.knows(Navigation)) ||
+                    (j == Palace && (!t.state || t.count < 50)) || (j == Hospital && !t.knows(Medicine)) ||
+                    (j == School && !t.knows(Education)))
+                    continue;
+                if (j == Port) {
+                    bool coast = false;
+                    for (int x = -8; x <= 8; x++)
+                        for (int y = -8; y <= 8; y++) {
+                            int p = offset(t.pos, x, y);
+                            if (p >= 0 && map[p].water())
+                                coast = true;
+                        }
+                    if (!coast)
+                        continue;
+                }
+                k = j;
+                break;
+            }
+            if (k < 0 && t.b[Farm] < 1 + t.count / 28)
+                k = Farm;
+            if (k < 0 && t.beds() < t.count + 22)
+                k = House;
+            if (k < 0) {
+                if (t.knows(Masonry) && t.labor >= 60 && t.stock[Stone] > 22 && t.stock[Wood] > 22)
+                    for (auto &h : t.houses)
+                        if (h.level < 3) {
+                            t.spend(Stone, 10);
+                            t.spend(Wood, 10);
+                            t.labor -= 60;
+                            h.level++;
+                            t.b[h.kind]++;
+                            break;
+                        }
+                return;
+            }
+        }
+        int best = -1000000, j = -1;
+        int radius = min(28, 5 + int(sqrt(t.houses.size()) * 2));
+        for (int x = -radius; x <= radius; x++)
+            for (int y = -radius; y <= radius; y++) {
+                int p = offset(t.pos, x, y);
+                if (p < 0 || !map[p].land() || map[p].road || (!x && !y) || (!traffic.empty() && traffic[p]))
+                    continue;
+                int d = dist(t.pos, p);
+                if (k == Port) {
+                    bool ok = false;
+                    for (int s : {1, -1, n, -n})
+                        if (p + s >= 0 && p + s < n * n && dist(p, p + s) == 1 && map[p + s].water())
+                            ok = true;
+                    if (!ok)
+                        continue;
+                }
+                bool busy = false;
+                for (auto &h : t.houses)
+                    if (dist(p, h.pos) < 3) {
+                        busy = true;
+                        break;
+                    }
+                if (busy)
+                    continue;
+                int street = 0;
+                for (int s : {1, -1, n, -n})
+                    if (p + s >= 0 && p + s < n * n && map[p + s].road == 1)
+                        street = 16;
+                int zone = k == Farm                                 ? 0
+                           : k == House                              ? 1
+                           : k == Workshop || k == Mine || k == Mill ? 2
+                           : k == Market || k == Store               ? 3
+                           : k == Port                               ? 4
+                           : k == Palace                             ? 5
+                                                                     : 6;
+                double angle = (t.pos % 100) * .29 + zone * 2.39;
+                int radial = zone == 0 ? 7 : zone == 2 ? 5 : zone == 1 ? 4 : 2;
+                int score = street - d * 6 -
+                            int(abs(x - cos(angle) * radial) + abs(y - sin(angle) * radial)) * 5 -
+                            abs(int(map[p].h) - map[t.pos].h) * 2 + int(hash32(p + t.custom) % 27) +
+                            (k == Farm                    ? map[p].f
+                             : k == House && map[p].plant ? 22
+                             : k == Mine && map[p].qty    ? 70
+                                                          : 0) +
+                            rnd(7);
+                if (score > best) {
+                    best = score;
+                    j = p;
+                }
+            }
+        if (j < 0)
+            return;
+        t.site = j;
+        t.plan = k;
+    }
+    int k = t.plan, p = t.site;
+    if (!map[p].land() || map[p].road == 3) {
+        t.plan = t.site = -1;
+        return;
+    }
+    if (!traffic.empty() && traffic[p]) {
+        t.plan = t.site = -1;
+        return;
+    }
+    int cost = k == House || k == Farm ? 6 : k == Palace ? 22 : 9;
+    int clay = min(t.bricks, cost / 3);
+    cost -= clay;
+    int stone = k == Farm ? 0 : cost / 2;
+    if (t.stock[Wood] < cost || t.stock[Stone] < stone || t.labor < cost * 2)
+        return;
+    auto route = street(t.pos, p, t.knows(Engineering));
+    if (route.empty()) {
+        t.site = t.plan = -1;
+        return;
+    }
+    int bridges = 0;
+    for (int j : route)
+        if (map[j].water() && !map[j].road)
+            bridges++;
+    if (t.stock[Wood] < cost + bridges * 2)
+        return;
+    t.bricks -= clay;
+    t.spend(Wood, cost);
+    t.spend(Stone, stone);
+    t.labor -= cost * 2;
+    t.b[k]++;
+    t.houses.push_back({p, k});
+    map[p].plant = 0;
+    map[p].road = 3;
+    mark(p);
+    for (int cur : route) {
+        auto &u = map[cur];
+        if (u.road || u.g == Peak || u.g == Lava)
+            continue;
+        if (u.water()) {
+            if (!t.knows(Engineering) || !t.spend(Wood, 2))
+                continue;
+            u.road = 2;
+            t.b[Bridge]++;
+        } else {
+            u.road = 1;
+            t.b[Road]++;
+        }
+        u.plant = 0;
+        mark(cur);
+    }
+    if (k == Palace || k == Port)
+        event(Monument, i, k);
+    t.plan = t.site = -1;
+}
+void World::economy() {
+    for (int i = 0; i < int(towns.size()); i++) {
+        auto &t = towns[i];
+        if (!t.count) {
+            if (t.state) {
+                t.state = false;
+                for (auto &r : crowns)
+                    if (r.city == i && r.end < 0)
+                        r.end = day;
+                for (auto &p : deals)
+                    if (p.a == i || p.b == i)
+                        p.allied = 0;
+                event(Lost, i);
+            }
+            continue;
+        }
+        int store = 60 + t.count * 3 + t.b[Store] * 180;
+        if (t.b[Mill]) {
+            int bake = min({t.flour, 2 * t.b[Mill], max(0, (store - t.stock[Food]) / 2)});
+            t.flour -= bake;
+            t.add(Food, bake * 2);
+            int grind = min({t.stock[Grain], 2 * t.b[Mill], max(0, 30 - t.flour)});
+            t.spend(Grain, grind);
+            t.flour += grind;
+        }
+        if (t.knows(Masonry) && t.bricks < 18 && t.stock[Wood] > 12 && t.spend(Clay, 2)) {
+            t.spend(Wood, 1);
+            t.bricks += 3;
+        }
+        if (t.recovery > day && day % 6 == 0)
+            t.unrest = max(0, t.unrest - 2);
+        for (int k : {Fish, Grain, Veg}) {
+            int q = min(t.stock[k], max(0, store - t.stock[Food]));
+            if (q) {
+                t.spend(k, q);
+                t.add(Food, q);
+            }
+        }
+        if (day % 12 == 0) {
+            for (int j = 0; j < Resources; j++)
+                if (t.stock[j] > store * 2)
+                    t.spend(j, (t.stock[j] - store * 2 + 1) / 2);
+            if (t.stock[Food] > store / 2)
+                t.spend(Food, t.stock[Food] / 30);
+            bool poor = t.stock[Food] < t.count / 2 && rules[Hunger];
+            if (poor && !t.crisis)
+                event(Shortage, i);
+            t.crisis = poor;
+            t.unrest = clamp(t.unrest + (poor ? 16 : -3), 0, 100);
+            if (day % Year == 0 && t.b[Temple] && t.stock[Food] > t.count * 3 && t.spend(Food, t.count)) {
+                t.unrest = max(0, t.unrest - 20);
+                if (day % (Year * 10) == 0)
+                    event(Festival, i);
+            }
+        }
+        if (!t.state && t.realm == i && t.count >= 12 && rules[States]) {
+            t.state = true;
+            event(Kingdom, i);
+        }
+        if (t.b[Market] && day % Year == 0) {
+            for (int k : {Gold, Gems})
+                if (t.spend(k, 1))
+                    t.wealth = min(1000000, t.wealth + (k == Gold ? 10 : 20));
+        }
+        if (t.state && !person(t.leader)) {
+            Person *best = nullptr;
+            int rank = -1;
+            for (auto &a : people)
+                if (a.town == i && a.job != Child) {
+                    int strength = a.skill + (t.leader && (a.pa == t.leader || a.pb == t.leader) ? 150 : 0);
+                    if (strength > rank) {
+                        rank = strength;
+                        best = &a;
+                    }
+                }
+            if (best) {
+                for (auto &r : crowns)
+                    if (r.city == i && r.end < 0)
+                        r.end = day;
+                if (crowns.size() >= 16384)
+                    std::erase_if(crowns, [&](auto &r) { return r.end >= 0 && r.end < day - 48; });
+                if (crowns.size() < 16384)
+                    crowns.push_back({i, best->id, best->family, day});
+                t.leader = best->id;
+                best->job = King;
+                best->appointed = day;
+                event(Crowned, i, best->id);
+            }
+        }
+        if (t.count && day % 3 == 0) {
+            t.labor = min(800, t.labor + 1);
+            build(i);
+        }
+        if (rules[Science] && t.tech < 1023) {
+            t.research += fast;
+            int cost = (75 + std::popcount(unsigned(t.tech)) * 48) / fast;
+            constexpr int deps[]{0, 0, 2, 1, 1, 2, 8, 6, 32, 72};
+            if (t.research >= cost) {
+                int best = -1, score = -1;
+                for (int k = 0; k < Techs; k++)
+                    if (!t.knows(k) && (t.tech & deps[k]) == deps[k]) {
+                        int rank = rnd(8) +
+                                   (array<int, 4>{Commerce, Magic, Metal, Engineering}[t.race] == k ? 9 : 0);
+                        if (rank > score) {
+                            best = k;
+                            score = rank;
+                        }
+                    }
+                if (best >= 0) {
+                    t.tech |= 1 << best;
+                    t.research -= cost;
+                    event(Discovery, i, best);
+                }
+            }
+        }
+        if (t.custom == 1 && day % 12 == 0 && rules[Spread]) {
+            int j = offset(t.pos, rnd(15) - 7, rnd(15) - 7);
+            if (j >= 0 && map[j].land() && !map[j].road && !map[j].plant) {
+                map[j].plant = 6;
+                map[j].age = 1;
+                mark(j);
+            }
+        }
+        if (t.knows(Magic) && day % 12 == 0 && t.spend(Mana, 1)) {
+            for (auto &a : people)
+                if (a.town == i)
+                    a.hp = min(100, a.hp + 4);
+        }
+        if (day % 12 == 0 && t.stock[Tools] > 0 && t.count > 5)
+            t.spend(Tools, min(t.stock[Tools], 1 + t.count / 90));
+        if (t.b[Hospital] && day % 12 == 0)
+            for (auto &a : people)
+                if (a.town == i && a.hunger < 70)
+                    a.hp = min(100, a.hp + 2);
+    }
+}
+void World::settle(int i) {
+    auto &t = towns[i];
+    if (int(towns.size()) >= min(96, n / 3 + 1) || t.count < 52 || day - t.lastColony < Year * 8 ||
+        t.stock[Food] < 100 || t.stock[Wood] < 40 || t.stock[Stone] < 24)
+        return;
+    t.lastColony = day;
+    for (int k = 0; k < 18; k++) {
+        int j = offset(t.pos, rnd(101) - 50, rnd(101) - 50);
+        if (j < 0 ||
+            std::any_of(
+                towns.begin(), towns.end(), [&](auto &u) { return dist(j, u.pos) < 19; }) ||
+            near(j, 21) >= 0 || !map[j].land() || map[j].f < 34)
+            continue;
+        bool sailed = path(t.pos, j, false, 4500).empty();
+        if (sailed && !t.b[Port])
+            continue;
+        int dest = towns.size(), race = t.race, r = t.realm;
+        t.spend(Food, 65);
+        t.spend(Wood, 36);
+        t.spend(Stone, 24);
+        t.spend(Tools, min(5, t.stock[Tools]));
+        found(j, race, 0);
+        towns[dest].stock[Tools] = 0;
+        towns[dest].realm = r;
+        int count = 0;
+        for (auto &a : people)
+            if (a.town == i && !delegates.contains(a.id)&& a.job != King && a.job != Child) {
+                if (a.mate)
+                    if (auto *m = person(a.mate))
+                        m->mate = 0;
+                a.town = dest;
+                a.moved = day;
+                a.pos = a.prev = arrival(j, a.id, 2);
+                a.goal = a.home = -1;
+                a.mate = 0;
+                if (++count == 10)
+                    break;
+            }
+        census();
+        event(Expedition, dest, i);
+        break;
+    }
+}
+void World::sail(Link &l) {
+    if (!l.sea || l.route.size() < 2 || !rules[Trade] || l.relation < 0)
+        return;
+    auto &from = towns[l.direction > 0 ? l.a : l.b];
+    auto &to = towns[l.direction > 0 ? l.b : l.a];
+    if (!from.count || !to.count || status(from.realm, to.realm) == AtWar)
+        return;
+    // A ship waits at its berth for the seasonal market.
+    if (l.docked() && day % 12 != 1)
+        return;
+    int pace = from.knows(Transit) ? 3 : 2;
+    if (weather == 4)
+        pace = 1;
+    l.leg = clamp(l.leg + l.direction * pace, 0, int(l.route.size()) - 1);
+    if (l.leg != 0 && l.leg != int(l.route.size()) - 1)
+        return;
+    for (int k = 0; k < Resources; k++) {
+        int q = l.cargo[k];
+        if (!q)
+            continue;
+        to.stock[k] = min(1000000, to.stock[k] + q);
+        l.moved = min(1000000000, l.moved + q);
+        from.wealth = min(1000000, from.wealth + q);
+        from.exports += q;
+        to.imports += q;
+        l.cargo[k] = 0;
+    }
+    l.direction = -l.direction;
+}
+void World::trade(Link &l) {
+    auto &a = towns[l.a];
+    auto &b = towns[l.b];
+    if (!a.count || !b.count)
+        return;
+    int relation = status(a.realm, b.realm);
+    if (relation == AtWar) {
+        l.relation = -70;
+        return;
+    }
+    if (relation == Truce)
+        l.relation = max(0, l.relation);
+    if (relation == Allied||agreement(a.realm,b.realm))
+        l.relation = max(70, l.relation);
+    int old = l.relation;
+    bool tension =
+        dist(a.pos, b.pos) < 14 + (a.count + b.count) / 14 && a.realm != b.realm && a.race != b.race;
+    l.relation = clamp(old + (rules[Conflict] && tension && (a.crisis || b.crisis || !a.b[Market]) ? -8
+                              : rules[Trade]                                                       ? 3
+                                                                                                   : 1),
+                       -100, 100);
+    if (old > -30 && l.relation <= -30)
+        event(Dispute, l.a, l.b);
+    if (old < 0 && l.relation >= 0)
+        event(Treaty, l.a, l.b);
+
+    if (l.relation < 0) {
+        a.unrest = min(100, a.unrest + 3);
+        b.unrest = min(100, b.unrest + 3);
+        return;
+    }
+    if (!rules[Trade])
+        return;
+    int q = 2 + a.b[Market] + b.b[Market] + a.knows(Transit) * 3 + a.knows(Commerce) + b.knows(Commerce) +
+            (a.custom == 0 || b.custom == 0);
+    for (int k = 0; k < Resources; k++) {
+        int delta = a.stock[k] - b.stock[k];
+        if (abs(delta) < q * 3)
+            continue;
+        auto &from = delta > 0 ? a : b;
+        auto &to = delta > 0 ? b : a;
+        if (k == Food && from.stock[k] < from.count * 2)
+            continue;
+        if (l.sea) {
+            if (!l.docked() || (delta > 0) != (l.direction > 0) || l.cargo[k])
+                continue;
+            int shipment = min(q * 4, abs(delta) / 2);
+            if (k == Food)
+                shipment = min(shipment, from.stock[k] - from.count);
+            from.stock[k] -= shipment;
+            l.cargo[k] = shipment;
+        } else if (from.stock[k] >= q && to.stock[k] <= 1000000 - q) {
+            from.stock[k] -= q;
+            to.stock[k] += q;
+            from.exports += q;
+            to.imports += q;
+            l.moved = min(1000000000, l.moved + q);
+            from.wealth = min(1000000, from.wealth + q);
+        }
+    }
+    if (rules[Science] && l.relation >= 60) {
+        if (a.tech & ~b.tech)
+            b.research += 5;
+        if (b.tech & ~a.tech)
+            a.research += 5;
+    }
+    if (laws[Borders] && relation == Allied && l.relation == 100 && a.race == b.race && a.state && b.state &&
+        b.count * 3 < a.count && b.crisis) {
+        transfer(l.b, a.realm);
+    }
+}
+void World::politics() {
+    std::erase_if(links, [this](auto &l) { return !towns[l.a].count || !towns[l.b].count; });
+    int size = towns.size();
+    for (int i = 0; i < size; i++) {
+        if (!towns[i].count)
+            continue;
+        if (rules[Migration] && day % Year == 0) {
+            settle(i);
+            auto &origin = towns[i];
+            if ((origin.crisis || origin.unrest >= 55) && origin.count > 4) {
+                for (auto &l : links) {
+                    int j = l.a == i ? l.b : l.b == i ? l.a : -1;
+                    if (j < 0 || l.relation < 0)
+                        continue;
+                    auto &dest = towns[j];
+                    if (dest.count >= dest.beds() || dest.stock[Food] < dest.count * 2)
+                        continue;
+                    int emigrants = 0;
+                    for (auto &a : people)
+                        if (a.town == i && !delegates.contains(a.id)&& a.job != King && (a.hunger > 35 || origin.unrest >= 55) &&
+                            a.job != Child) {
+                            a.town = j;
+                            a.moved = day;
+                            a.prev = a.pos = arrival(dest.pos, a.id, 3);
+                            a.goal = a.home = -1;
+                            if (a.mate) {
+                                if (auto *m = person(a.mate))
+                                    m->mate = 0;
+                                a.mate = 0;
+                            }
+                            if (++emigrants >= min(4, origin.count / 4))
+                                break;
+                        }
+                    if (emigrants) {
+                        census();
+                        event(Resettle, j, i);
+                        break;
+                    }
+                }
+            }
+        }
+        auto &t = towns[i];
+        if (t.realm != i && rules[States] &&
+            (!towns[t.realm].count ||
+             (laws[Borders] && !laws[Pacifist] &&
+              ((laws[Revolt] && t.unrest >= 55) ||
+               (laws[Fragment] && day >= t.recovery && dist(t.pos, towns[t.realm].pos) > 38 && t.count > 50 &&
+                (t.crisis || t.unrest > 25 || t.custom != towns[t.realm].custom)))))) {
+            int former = t.realm;
+            transfer(i, i);
+            t.custom = (t.custom + 4) % 8;
+            if (towns[former].count && rules[Conflict])
+                command(former, i, AtWar, 3);
+        }
+        if (!rules[Trade] && !rules[Conflict])
+            continue;
+        if (day % Year != 12)
+            continue;
+        int degree = 0;
+        for (auto &l : links)
+            if (l.a == i || l.b == i)
+                degree++;
+        if (degree >= 4)
+            continue;
+        int best = -1, d = 100000;
+        for (int j = 0; j < i; j++) {
+            auto &b = towns[j];
+            if (!b.count)
+                continue;
+            int rank = dist(t.pos, b.pos) + (day > Year ? rnd(70) : 0);
+            if (rank >= d)
+                continue;
+            if (std::any_of(links.begin(), links.end(), [&](auto &l) { return l.a == i && l.b == j; }))
+                continue;
+            d = rank;
+            best = j;
+        }
+        if (best < 0 || dist(t.pos, towns[best].pos) > 180)
+            continue;
+        auto &b = towns[best];
+        Link l{i, best, 0, 0, false, {}};
+        l.route = path(t.pos, b.pos);
+        if (l.route.empty() && t.b[Port] && b.b[Port]) {
+            int x = t.pos, y = b.pos;
+            for (auto &h : t.houses)
+                if (h.kind == Port)
+                    x = h.pos;
+            for (auto &h : b.houses)
+                if (h.kind == Port)
+                    y = h.pos;
+            l.route = path(x, y, true, 100000);
+            l.sea = true;
+        }
+        if (!l.route.empty()) {
+            links.push_back(l);
+            event(Treaty, i, best);
+        }
+    }
+    council();
+    for (auto &l : links)
+        trade(l);
+}

@@ -1,0 +1,521 @@
+#include "game.h"
+#include <QtTest/QTest>
+#include <iostream>
+int diagnostics(Game &a, QString dir) {
+    QDir().mkpath(dir);
+    a.resize(1280, 720);
+    a.show();
+    a.opt = SettingsData{};
+    a.prefs.setValue("latest", 99);
+    auto paint = [&] {
+        a.repaint();
+        QApplication::processEvents();
+    };
+    auto shot = [&](QString name) {
+        paint();
+        if (!a.grab().save(dir + "/" + name + ".png"))
+            exit(3);
+    };
+    auto click = [&](double x, double y) {
+        paint();
+        QTest::mouseClick(&a, Qt::LeftButton, {}, QPoint(qRound(x * a.ui), qRound(y * a.ui)));
+        paint();
+    };
+    auto check = [](bool pass, const char *s) {
+        std::cout << (pass ? "PASS " : "FAIL ") << s << std::endl;
+        if (!pass)
+            exit(4);
+    };
+    auto item = [&](QString s) {
+        paint();
+        for (auto &r : a.regions)
+            if (r.tip == s) {
+                auto p = r.r.center();
+                click(p.x(), p.y());
+                return;
+            }
+        std::cerr << "missing button " << s.toStdString() << std::endl;
+        exit(5);
+    };
+    a.art.logo.scaled(256, 256).save(dir + "/icon.png");
+    shot("menu");
+    a.setPage(Create);
+    shot("create");
+    item("Создать мир");
+    check(a.page == Play && a.w.n == 256, "create from preview");
+    shot("world");
+    item("Земля");
+    auto brush = [&](int i) {
+        paint();
+        for (auto &r : a.regions)
+            if (r.tool == i) {
+                auto pt = r.r.center();
+                click(pt.x(), pt.y());
+                return;
+            }
+        exit(6);
+    };
+    brush(Land);
+    click(a.sw / 2, a.sh / 2);
+    int p = a.w.at(128, 128);
+    check(a.w.map[p].g == Plain, "paint land");
+    brush(Water);
+    click(a.sw / 2, a.sh / 2);
+    check(a.w.map[p].water(), "paint water");
+    QTest::keyClick(&a, Qt::Key_Z, Qt::ControlModifier);
+    check(a.w.map[p].g == Plain, "undo");
+    QTest::keyClick(&a, Qt::Key_Y, Qt::ControlModifier);
+    check(a.w.map[p].water(), "redo");
+    QTest::keyClick(&a, Qt::Key_Z, Qt::ControlModifier);
+    item("Народы");
+    brush(People);
+    for (int i = 0; i < 3; i++)
+        click(a.sw / 2, a.sh / 2);
+    check(a.w.people.size() == 15 && a.rate == 0, "place while paused");
+    QTest::keyClick(&a, Qt::Key_Space);
+    for (int i = 0; i < 121; i++)
+        a.step(.1);
+    check(!a.w.towns.empty() && !a.w.towns[0].houses.empty() && a.w.towns[0].state,
+          "run time, build, govern");
+    QTest::keyClick(&a, Qt::Key_S, Qt::ControlModifier);
+    auto b = a.w.pack();
+    a.w.tick();
+    a.load(1);
+    check(a.w.pack() == b, "manual save and reload");
+    a.setPage(Menu);
+    paint();
+    QTest::keyClick(&a, Qt::Key_Escape);
+    paint();
+    check(a.page == Play && a.back == Play && a.w.pack() == b, "resume from title");
+    auto before = a.zoom;
+    QPointF cursor(a.width() * .6, a.height() * .48);
+    auto oldCell = a.under(cursor / a.ui);
+    QWheelEvent wheel(cursor, cursor, QPoint(), QPoint(0, 120), Qt::NoButton, Qt::NoModifier,
+                      Qt::NoScrollPhase, false);
+    QApplication::sendEvent(&a, &wheel);
+    a.step(.08);
+    check(a.zoom > before && a.under(cursor / a.ui) == oldCell, "cursor anchored zoom");
+    a.setPage(Scenarios);
+    a.scenario = 4;
+    shot("scenarios");
+    item("Начать");
+    a.resize(1920, 1080);
+    a.zoom = a.target = 24;
+    paint();
+    shot("town");
+    World saved = a.w;
+    for (int i = 0; i < 4; i++)
+        a.w.tick();
+    a.refresh();
+    shot("night");
+    a.start(std::move(saved));
+    a.zoom = a.target = 24;
+
+    item("Осмотр");
+    int visibleId = 0;
+    QPointF at;
+    for (auto &hit : a.actorHits) {
+        auto center = hit.feet - QPointF(0, hit.width * .43);
+        if (QRectF(a.sw / 2 - 160, a.sh / 2 - 140, 320, 280).contains(center) && !a.covered(center)) {
+            a.mouse = center;
+            if (a.hoverCitizen() == hit.id) {
+                at = center;
+                visibleId = hit.id;
+                break;
+            }
+        }
+    }
+    check(visibleId > 0, "visible resident under cursor");
+    click(at.x(), at.y());
+    check(a.inspect == Citizen && a.selected == visibleId, "inspect visible sprite by clicking");
+    shot("person");
+    item("Семья");
+    check(a.dossier == 1, "family tab");
+    shot("family");
+    item("Жизнь");
+    check(a.dossier == 2, "life tab");
+    item("Житель");
+    item("Вселиться  ·  WASD + E");
+    check(a.w.controlled == a.selected, "possession");
+    auto *controlled = a.w.person(a.selected);
+    int origin = controlled->pos;
+    a.speed(0);
+    for (int f = 0; f < 45; f++)
+        a.step(1. / 60);
+    paint();
+    for (int dx = -5; dx <= 5 && a.route.empty(); dx++)
+        for (int dy = -4; dy <= 4 && a.route.empty(); dy++) {
+            int dest = a.w.offset(origin, dx, dy);
+            if (abs(dx) + abs(dy) < 5 || dest < 0 || !a.w.map[dest].land() || a.w.map[dest].road == 3)
+                continue;
+            auto point = a.screen(dest);
+            if (!a.covered(point))
+                click(point.x(), point.y());
+        }
+    check(!a.route.empty(), "pedestrian path planned");
+    int end = a.route.front();
+    a.toast.clear();
+    a.step(.05);
+    shot("walking");
+    for (int i = 0; i < 150 && !a.route.empty(); i++)
+        a.step(.12);
+    check(a.w.person(a.selected)->pos == end && end != origin, "reach destination on pause");
+    check(a.w.person(a.selected)->prev == end, "manual step stays put on release");
+    QTest::keyClick(&a, Qt::Key_2);
+    check(a.rate == 2, "speed shortcut");
+    QTest::keyClick(&a, Qt::Key_Escape);
+    check(!a.w.controlled, "release possession");
+    QTest::keyClick(&a, Qt::Key_Tab);
+    check(a.compact, "hide toolbar");
+    QTest::keyClick(&a, Qt::Key_Tab);
+    check(!a.compact, "restore toolbar");
+    a.choose(Water);
+    QTest::keyClick(&a, Qt::Key_Q);
+    check(a.tool == Look, "return to inspect shortcut");
+    a.choose(Look);
+    a.selected = 0;
+    a.focus(a.w.towns[0].pos, 24);
+    a.zoom = a.target;
+    a.inspect = City;
+    shot("city");
+    item("Склад");
+    check(a.dossier == 1, "city inventory tab");
+    item("Развитие");
+    check(a.dossier == 2, "city technology tab");
+    item("Город");
+    for (int j = 0; j < Year * 18; j++)
+        a.w.tick();
+    a.refresh();
+    a.setPage(Stats);
+    shot("stats");
+    a.stat = 2;
+    shot("peoples");
+    a.stat = 10;
+    shot("ecology");
+    a.stat = 0;
+    a.setPage(Journal);
+    shot("journal");
+    a.setPage(Saves);
+    shot("saves");
+    a.setPage(RulesPage);
+    shot("rules");
+    a.setPage(Settings);
+    shot("settings");
+    a.setPage(Play);
+    a.choose(Look);
+    a.tab = 0;
+    a.resize(2560, 1440);
+    a.cx = a.cy = 128;
+    a.zoom = a.target = 5;
+    shot("wide");
+    a.layer = 1;
+    a.refresh();
+    shot("borders");
+    check(!a.borders.isNull(), "political map");
+    a.layer = 0;
+    a.refresh();
+    for (int lang = 0; lang < 2; lang++) {
+        a.opt.en = lang;
+        bool ok = true;
+        for (int j = 0; j < Grounds; j++)
+            ok &= !a.biome(j).isEmpty();
+        for (int j = 0; j < Resources; j++)
+            ok &= !a.resource(j).isEmpty();
+        for (int j = 0; j < Buildings; j++)
+            ok &= !a.building(j).isEmpty();
+        for (int j = 0; j < 17; j++)
+            ok &= !a.metric(j).isEmpty();
+        for (int j = 0; j <= Child; j++)
+            ok &= !a.job(j).isEmpty();
+        for (int j = 0; j < EventCount; j++)
+            ok &= !a.eventText({0, j, -1, -1, 0}).isEmpty();
+        check(ok, lang ? "English labels" : "Russian labels");
+    }
+    a.opt.en = false;
+    a.resize(3440, 1440);
+    a.zoom = a.target = 13;
+    a.tab = 2;
+    shot("ultrawide");
+    a.opt.en = true;
+    a.setPage(Menu);
+    shot("english");
+    a.opt.en = false;
+    a.setPage(Play);
+    a.resize(1920, 1080);
+    a.focus(a.w.towns[0].pos);
+    paint();
+    for (double z : {5., 18.}) {
+        a.zoom = a.target = z;
+        QElapsedTimer tm;
+        tm.start();
+        int frames = 90;
+        for (int j = 0; j < frames; j++) {
+            a.step(.016);
+            a.repaint();
+        }
+        std::cout << "offscreen paint + tick 1920x1080 zoom " << z << " frames " << frames << " ms "
+                  << tm.elapsed() << " pop " << a.w.people.size() << std::endl;
+    }
+    a.setPage(Play);
+    a.cfg.size = 512;
+    a.testing = false;
+    a.begin(-1);
+    a.testing = true;
+    QElapsedTimer timeout;
+    timeout.start();
+    while (a.pending.valid() && timeout.elapsed() < 15000) {
+        a.step(.01);
+        QTest::qWait(2);
+    }
+    check(!a.pending.valid() && a.w.n == 512 && a.rate == 0, "asynchronous generation");
+    a.opt.en = true;
+    a.preferences(true);
+    a.opt.en = false;
+    a.preferences(false);
+    check(a.opt.en, "settings persisted");
+    a.clock += 122;
+    a.step(.01);
+    World restored;
+    check(restored.load(a.path(0)) && restored.pack() == a.w.pack(), "automatic save");
+    a.layer = 0;
+    a.inspect = Nothing;
+    a.tab = 0;
+    paint();
+    a.choose(Water);
+    auto original = a.w.map;
+    click(a.sw * .5, a.sh - 124);
+    check(a.w.map == original, "UI swallows world clicks");
+    a.choose(Land);
+    a.apply(0);
+    a.finishStroke();
+    a.choose(Copy);
+    a.apply(0);
+    a.choose(Paste);
+    a.apply(a.w.n * a.w.n - 1);
+    a.finishStroke();
+    check(a.w.map.back().g == Plain && a.w.valid(), "edge-safe copy and paste");
+    a.opt.en = false;
+    a.resize(1920, 1080);
+    World kingdoms;
+    Config conf;
+    conf.preset = 10;
+    conf.size = 128;
+    kingdoms.generate(conf);
+    a.start(std::move(kingdoms));
+    a.radius = 2;
+    for (int i = 0; i < 4; i++) {
+        a.choose(People + i);
+        for (int j = 0; j < 4; j++)
+            a.apply(a.w.at(39 + 45 * (i % 2), 43 + 40 * (i / 2)));
+        a.finishStroke();
+    }
+    a.choose(Look);
+    for (int i = 0; i < 96; i++)
+        a.w.tick();
+    check(a.w.towns.size() == 4 && a.w.sovereign(0) && a.w.sovereign(3), "four player camps become kingdoms");
+    a.focus(a.w.towns[0].pos, 29);
+    a.zoom = a.target;
+    a.refresh();
+    shot("village");
+    QTest::keyClick(&a, Qt::Key_F4);
+    item("Объявить войну");
+    check(a.w.status(0, 1) == AtWar, "declare through council");
+    item("Карта отношений");
+    a.cx = a.cy = 64;
+    a.zoom = a.target = 8;
+    for (int j = 0; j < 30; j++)
+        a.w.tick();
+    check(a.w.wars.back().expense > 0, "supply losses on map");
+    a.speed(7);
+    a.save(2);
+    auto conflict = a.w.pack();
+    a.load(2);
+    check(a.w.pack() == conflict, "save at 50x and resume");
+    QTest::keyClick(&a, Qt::Key_F4);
+    item("Заключить мир");
+    check(a.w.status(0, 1) == Truce, "sign peace through council");
+    item("Войны");
+    shot("archive");
+    item("Время");
+    item("1");
+    int now = a.w.day;
+    for (int j = 0; j < 500 && a.skipEnd; j++)
+        a.step(.016);
+    check(a.w.day == now + Year && !a.skipEnd, "exact year skip");
+    QTest::keyClick(&a, Qt::Key_F4);
+    item("100");
+    QTest::keyClick(&a, Qt::Key_Escape);
+    check(!a.skipEnd, "cancel skip");
+    World demo;
+    demo.scenario(7);
+    a.start(std::move(demo));
+    a.w.command(4, 5, Tense);
+    a.toast.clear();
+    a.setPage(Council);
+    shot("council");
+    item("Матрица");
+    shot("matrix");
+    item("Войны");
+    shot("wars");
+    item("Отношения");
+    item("Карта отношений");
+    a.cx = a.cy = 128;
+    a.zoom = a.target = 3.5;
+    shot("diplomacy");
+    check(!a.w.wars.empty(), "kingdoms demo war");
+    auto &war = a.w.wars.front();
+    p = a.w.towns[war.a].pos;
+    int q = a.w.towns[war.b].pos;
+    a.cx = (p % 256 + q % 256) * .5;
+    a.cy = (p / 256 + q / 256) * .5;
+    a.zoom = a.target = min(10., 560. / max(1, a.w.dist(p, q)));
+    for (int j = 0; j < 25; j++)
+        a.w.tick();
+    a.layer = 13;
+    a.refresh();
+    shot("conflict");
+    a.selected = 0;
+    a.inspect = Realm;
+    shot("realm");
+    a.choose(Look);
+    World sea;
+    sea.scenario(9);
+    a.start(std::move(sea));
+    a.layer = 10;
+    a.refresh();
+    a.zoom = a.target = 3.6;
+    a.cx = a.cy = 128;
+    shot("shipping");
+    a.layer = 0;
+    a.refresh();
+    for (int type : {int(Forest), int(Peak), int(Sand)}) {
+        int best = -1, score = -1;
+        for (int p = 0; p < int(a.w.map.size()); p++)
+            if (a.w.map[p].g == type) {
+                int count = 0;
+                for (int j = -6; j <= 6; j++)
+                    for (int k = -6; k <= 6; k++) {
+                        int b = a.w.offset(p, j, k);
+                        if (b >= 0 && a.w.map[b].g == type)
+                            count++;
+                    }
+                if (count > score) {
+                    best = p;
+                    score = count;
+                }
+            }
+        if (best >= 0) {
+            a.focus(best, 17);
+            a.zoom = a.target;
+            shot(type == Forest ? "forest" : type == Peak ? "mountains" : "coast");
+        }
+    }
+    return 0;
+}
+
+int motion(Game &a, QString dir) {
+    QDir().mkpath(dir);
+    a.resize(1280, 720);
+    a.show();
+    a.repaint();
+    QApplication::processEvents();
+    World initial;
+    initial.scenario(4);
+    a.start(std::move(initial));
+    a.zoom = a.target = 46;
+    a.opt.notify = false;
+    a.opt.names = false;
+    a.compact = true;
+    a.mouse = {-500, -500};
+    for (int f = 0; f < 180; f++) {
+        a.step(1. / 30);
+        if (!a.grab().save(dir + QString("/%1.png").arg(f, 3, 10, QChar('0'))))
+            return 1;
+    }
+    int steps = 0, stops = 0, roof = 0, shared = 0, maxStack = 0, road = 0, back = 0;
+    QHash<int, int> previous;
+    for (int i = 0; i < 120; i++) {
+        a.w.tick();
+        QHash<int, int> crowd;
+        for (auto &p : a.w.people) {
+            if (p.pos == p.prev)
+                stops++;
+            else {
+                steps++;
+                back += previous.value(p.id, -1) == p.pos;
+                roof += a.w.map[p.pos].road == 3;
+                road += a.w.map[p.pos].road == 1 || a.w.map[p.pos].road == 2;
+            }
+            previous[p.id] = p.prev;
+            int count = ++crowd[p.pos];
+            if (count > 1)
+                shared++;
+            maxStack = max(maxStack, count);
+        }
+    }
+    std::cout << "steps " << steps << " stops " << stops << " on buildings " << roof << " roads " << road
+              << " turnarounds " << back << " shared " << shared << " peak stack " << maxStack << std::endl;
+    return 0;
+}
+int profileGame(Game &a) {
+    a.resize(3440, 1440);
+    a.show();
+    a.repaint();
+    QApplication::processEvents();
+    World world;
+    world.scenario(4);
+    a.start(std::move(world));
+    for (int k : {2, 4, 5, 6, 7}) {
+        a.speed(k);
+        int startDay = a.w.day;
+        QElapsedTimer watch;
+        watch.start();
+        for (int i = 0; i < 120; i++)
+            a.step(1. / 60);
+        std::cout << "speed " << speeds[k] << " days " << a.w.day - startDay << " ms " << watch.elapsed()
+                  << std::endl;
+    }
+    for (int l : {0, 1}) {
+        a.layer = l;
+        a.refresh();
+        a.zoom = a.target = l ? 4 : 20;
+        QElapsedTimer watch;
+        watch.start();
+        for (int i = 0; i < 20; i++)
+            a.territory();
+        std::cout << "territory 20 ms " << watch.elapsed() << std::endl;
+        a.costs.fill(0);
+        a.profiling = true;
+        double sim = 0;
+        vector<double> frames;
+        for (int j = 0; j < 180; j++) {
+            watch.restart();
+            a.step(.016);
+            sim += watch.nsecsElapsed();
+            a.repaint();
+            frames.push_back(watch.nsecsElapsed() / 1e6);
+        }
+        a.profiling = false;
+        std::cout << "profile ms per frame: simulation " << sim / 180e6
+                  << " terrain+overlay actors buildings people hud mini ";
+        for (auto cost : a.costs)
+            std::cout << cost / 180e6 << " ";
+        std::cout << std::endl;
+        std::sort(frames.begin(), frames.end());
+        double sum = 0;
+        for (auto x : frames)
+            sum += x;
+        std::cout << "layer " << l << " avg " << sum / 180 << " p99 " << frames[178] << " low1 equivalent "
+                  << 2000 / (frames[178] + frames[179]) << std::endl;
+    }
+    QElapsedTimer watch;
+    watch.start();
+    a.save(1);
+    auto write = watch.nsecsElapsed();
+    World b;
+    watch.start();
+    bool ok = b.load(a.path(1));
+    std::cout << "file save incl preview ms " << write / 1e6 << " read ms " << watch.nsecsElapsed() / 1e6
+              << " valid " << ok << std::endl;
+    return ok ? 0 : 1;
+}

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Civilization Box
+Comment=Create a world and follow its history
+Comment[ru]=Создайте мир и наблюдайте за его историей
+Exec=civilization-box
+Icon=civilization-box
+Terminal=false
+Categories=Game;Simulation;
+Keywords=Sandbox;Civilization;Strategy;
+StartupNotify=true
+StartupWMClass=CivilizationBox

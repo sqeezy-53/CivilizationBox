@@ -1,0 +1,1 @@
+steps 69687 stops 53438 on buildings 0 roads 31731 turnarounds 2540 shared 18885 peak stack 3

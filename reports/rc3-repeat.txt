@@ -1,0 +1,12 @@
+speed 1 days 8 ms 8
+speed 5 days 40 ms 5
+speed 10 days 80 ms 21
+speed 25 days 200 ms 47
+speed 50 days 400 ms 115
+territory 20 ms 0
+profile ms per frame: simulation 1.21601 terrain+overlay actors buildings people hud mini 3.60489 1.15898 0.234836 0.801529 1.5176 0.126202 
+layer 0 avg 8.38161 p99 11.1822 low1 equivalent 73.2755
+territory 20 ms 16
+profile ms per frame: simulation 1.68804 terrain+overlay actors buildings people hud mini 4.23627 1.28609 0.301356 0.690245 1.58359 0.130376 
+layer 1 avg 9.53383 p99 11.4205 low1 equivalent 85.4272
+file save incl preview ms 11.8419 read ms 2.49373 valid 1

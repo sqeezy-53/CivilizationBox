@@ -1,0 +1,324 @@
+#pragma once
+#include <QtCore>
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <vector>
+using std::array;
+using std::clamp;
+using std::max;
+using std::min;
+using std::vector;
+using u8 = quint8;
+using U = quint32;
+constexpr int Year = 48;
+inline U hash32(U x) {
+    x ^= x >> 16;
+    x *= 0x7feb352d;
+    x ^= x >> 15;
+    x *= 0x846ca68b;
+    return x ^ (x >> 16);
+}
+enum Ground {
+    Ocean,
+    Sea,
+    River,
+    Lake,
+    Sand,
+    Plain,
+    Forest,
+    Hill,
+    Peak,
+    Desert,
+    Grassland,
+    Swamp,
+    Tundra,
+    Snow,
+    Jungle,
+    Lava,
+    Fairy,
+    Crystal,
+    Fungi,
+    Grounds
+};
+enum Goods { Wood, Stone, Iron, Gold, Clay, Food, Fish, Grain, Veg, Cloth, Tools, Gems, Mana, Resources };
+enum Building {
+    House,
+    Store,
+    Farm,
+    Well,
+    Mill,
+    Mine,
+    Workshop,
+    Market,
+    Library,
+    Temple,
+    School,
+    Hospital,
+    Port,
+    Palace,
+    Road,
+    Bridge,
+    Garden,
+    Buildings
+};
+enum Job {
+    Farmer,
+    Logger,
+    Miner,
+    Builder,
+    Fisher,
+    Maker,
+    Trader,
+    Scout,
+    Scholar,
+    Doctor,
+    Guard,
+    King,
+    Child
+};
+enum Rule {
+    Birth,
+    Ageing,
+    Hunger,
+    Breed,
+    Spread,
+    Migration,
+    Science,
+    States,
+    Conflict,
+    Trade,
+    Weather,
+    Seasons,
+    Rules
+};
+enum Tech {
+    Agriculture,
+    Masonry,
+    Metal,
+    Commerce,
+    Medicine,
+    Education,
+    Navigation,
+    Engineering,
+    Magic,
+    Transit,
+    Techs
+};
+enum EventKind {
+    Founded,
+    Kingdom,
+    Crowned,
+    Discovery,
+    Alliance,
+    Dispute,
+    Treaty,
+    Shortage,
+    Climate,
+    Record,
+    Split,
+    Union,
+    Lost,
+    Expedition,
+    Festival,
+    Monument,
+    Flood,
+    Eruption,
+    Resettle,
+    WarStarted,
+    WarEnded,
+    EventCount
+};
+enum Action { Working, Eating, Resting, Talking, Hauling, Playing, Seeking, Steered };
+struct Config {
+    int size = 256, preset = 1;
+    U seed = 1719;
+    array<int, 10> v{50, 50, 50, 50, 50, 50, 50, 50, 50, 50};
+};
+struct Tile {
+    u8 g = Ocean, h = 0, t = 0, m = 0, f = 0, plant = 0, age = 0, ore = 0, qty = 0, road = 0;
+    bool water() const { return g <= Lake; }
+    bool land() const { return (!water() && g != Peak && g != Lava) || road == 2; }
+    bool operator==(const Tile &) const = default;
+};
+struct Person {
+    int id = 0, pos = 0, prev = 0, town = -1, race = 0, born = 0, pa = 0, pb = 0, family = 0, mate = 0,
+        gen = 1, home = -1, job = Child, trait = 0, gift = 0, skill = 0, hp = 100, energy = 100, hunger = 0,
+        mood = 80, act = Working, goal = -1, cargo = 0, amount = 0, moved = -1, appointed = -1, blocked = 0,
+        avoid = -1, last = -1, taskEnd = 0;
+};
+struct Ancestor {
+    int id, race, pa, pb, family, born, died, gen;
+};
+struct Beast {
+    int id, pos, prev, type, energy, age;
+};
+struct HouseData {
+    int pos, kind, level = 1;
+};
+using Stock = array<int, Resources>;
+struct Town {
+    int pos = 0, race = 0, realm = 0, born = 0, count = 0, leader = 0, tech = 0, research = 0, labor = 0,
+        plan = -1, site = -1, wealth = 0, unrest = 0, lastColony = -1000, custom = 0;
+    bool state = false, crisis = false;
+    Stock stock{}, made{}, used{};
+    array<int, Buildings> b{};
+    vector<HouseData> houses;
+    QString name, title;
+    int tint = -1, crest = 0, recovery = 0, imports = 0, exports = 0, flour = 0, bricks = 0;
+    int epoch() const { return min(6, (std::popcount(unsigned(tech)) * 6 + 4) / 10); }
+
+    int beds() const { return 14 + b[House] * 7; }
+    int level() const {
+        return count >= 160 && state ? 5
+               : count >= 100        ? 4
+               : count >= 55         ? 3
+               : count >= 28         ? 2
+               : count >= 12         ? 1
+                                     : 0;
+    }
+    bool knows(int k) const { return tech & (1 << k); }
+    void add(int i, int q) {
+        int a = min(q, 1000000 - stock[i]);
+        stock[i] += a;
+        made[i] += a;
+    }
+    bool spend(int i, int q) {
+        if (stock[i] < q)
+            return false;
+        stock[i] -= q;
+        used[i] += q;
+        return true;
+    }
+};
+struct Link {
+    int a, b, relation = 0, moved = 0;
+    bool sea = false;
+    vector<int> route;
+    Stock cargo{};
+    int leg = 0, direction = 1;
+    bool docked() const { return direction > 0 ? leg == 0 : leg == int(route.size()) - 1; }
+};
+struct Event {
+    int day, kind, town, pos, arg;
+};
+struct Sample {
+    int day;
+    array<int, 14> value{};
+    Stock stock{}, made{}, used{};
+};
+enum Relation { Neutral, Peace, Friendly, Allied, Tense, Rival, AtWar, Truce };
+enum Law { Revolt, Fragment, Borders, Pacts, Pacifist, Laws };
+struct Pact {
+    int a, b, score = 0, allied = 0, until = 0;
+};
+struct Campaign {
+    int a, b, start, reason, end = -1, score = 0, expense = 0, province = -1, winner = -1;
+    int grove=-1;
+    array<int,16> ids{}, homes{}, posts{};
+};
+struct Reign {
+    int city, id, family, start, end = -1;
+};
+struct World {
+    array<bool, Laws> laws{true, true, true, true, false};
+    vector<Pact> deals;
+    vector<Campaign> wars;
+    vector<int> accords;
+    QHash<int,int> delegates;
+    void gather(Campaign &c);
+    void regroup();
+    bool agreement(int a,int b)const{return std::find(accords.begin(),accords.end(),min(a,b)*512+max(a,b))!=accords.end();}
+    vector<Reign> crowns;
+    int revision = 0;
+    bool sovereign(int i) const {
+        return i >= 0 && i < int(towns.size()) && towns[i].realm == i && towns[i].count && towns[i].state;
+    }
+    QString title(int i) const {
+        auto &t = towns[i];
+        return t.title.isEmpty() ? t.name : t.title;
+    }
+    int color(int i) const { return towns[i].tint < 0 ? i : towns[i].tint; }
+    Pact &pact(int a, int b);
+    int status(int a, int b) const;
+    int strength(int i) const;
+    bool command(int a, int b, int action, int cause = 0);
+    void finish(Campaign &c, bool settle);
+    void transfer(int i, int to);
+    void council();
+    void enforce();
+    vector<int> atlas() const;
+
+    Config cfg;
+    U rng = 1;
+    int n = 0, day = 0, next = 1, climate = 0, weather = 0, cap = 12000, births = 0, record = 0, fast = 1,
+        seasonOffset = 0;
+    array<bool, Rules> rules{};
+    vector<Tile> map;
+    vector<quint16> traffic;
+    vector<int> trafficCells;
+    void beginTraffic();
+    int arrival(int p, int id, int radius);
+    vector<int> street(int a, int b, bool bridge) const;
+    int approach(Person &, int dest, int reach = 0);
+    vector<Person> people;
+    vector<Ancestor> dead;
+    vector<Beast> beasts;
+    vector<Town> towns;
+    vector<Link> links;
+    vector<Event> log;
+    vector<Sample> history;
+    vector<int> favorites;
+    int controlled = 0;
+    vector<int> dirty;
+    int rnd(int m) {
+        rng = rng * 1664525u + 1013904223u;
+        return (rng >> 4) % max(1, m);
+    }
+    int at(int x, int y) const { return x < 0 || y < 0 || x >= n || y >= n ? -1 : y * n + x; }
+    int offset(int p, int dx, int dy) const { return at(p % n + dx, p / n + dy); }
+    int dist(int a, int b) const { return max(abs(a % n - b % n), abs(a / n - b / n)); }
+    int season() const { return rules[Seasons] ? (day / 12 + seasonOffset) % 4 : seasonOffset % 4; }
+    int temp(int p) const {
+        return map[p].t + climate + array<int, 4>{0, 10, -3, -16}[season()] +
+               (weather == 3   ? 12
+                : weather == 2 ? -10
+                               : 0);
+    }
+    int near(int p, int radius, int race = -1) const;
+    int suitable(int p, int r, int radius);
+    int walk(int p, int dest, bool wet = false);
+    vector<int> path(int a, int b, bool sea = false, int limit = 24000, bool pedestrian = false) const;
+    void generate(Config c);
+    void scenario(int which);
+    void seedNature();
+    void disaster(int p, bool lava);
+    void tick();
+    void ecology();
+    void census();
+    void citizens();
+    void economy();
+    void politics();
+    void collect();
+    void found(int p, int race, int count);
+    void spawn(int p, int race, int count = 1);
+    void animal(int p, int type);
+    void event(int k, int town = -1, int arg = 0, int p = -1);
+    void work(Person &a, Town &t);
+    void build(int i);
+    void settle(int i);
+    void trade(Link &l);
+    void sail(Link &l);
+    Person *person(int id);
+    QString pname(int id, int race, int family) const;
+    void mark(int p) {
+        if (dirty.size() < map.size())
+            dirty.push_back(p);
+    }
+    bool valid() const;
+    QByteArray pack() const;
+    bool unpack(const QByteArray &data);
+    bool save(QString path) const;
+    bool load(QString path);
+};

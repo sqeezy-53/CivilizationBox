@@ -1,0 +1,63 @@
+scenario 3 start 36 towns 4 generation ms 25
+1 years pop 38 peak 38 live towns 4 states 0 animals 332 buildings 11 links 1 sea 0 ms 1
+10 years pop 85 peak 85 live towns 4 states 4 animals 428 buildings 31 links 1 sea 0 ms 16
+100 years pop 169 peak 183 live towns 4 states 4 animals 779 buildings 46 links 1 sea 0 ms 301
+peak KiB 13096 rss time quartiles 12948 13016 13060 13096 exit 0
+
+scenario 1 start 37 towns 4 generation ms 20
+1 years pop 42 peak 42 live towns 4 states 1 animals 330 buildings 10 links 0 sea 0 ms 1
+10 years pop 81 peak 81 live towns 4 states 4 animals 572 buildings 39 links 0 sea 0 ms 19
+100 years pop 248 peak 259 live towns 5 states 4 animals 818 buildings 72 links 1 sea 0 ms 413
+peak KiB 13492 rss time quartiles 13284 13412 13412 13444 exit 0
+
+scenario 2 start 175 towns 4 generation ms 39
+1 years pop 190 peak 190 live towns 4 states 4 animals 333 buildings 76 links 4 sea 3 ms 2
+10 years pop 393 peak 393 live towns 9 states 4 animals 462 buildings 129 links 8 sea 3 ms 33
+100 years pop 2668 peak 2734 live towns 20 states 11 animals 819 buildings 622 links 60 sea 15 ms 1177
+peak KiB 20256 rss time quartiles 19104 19616 20256 20256 exit 0
+
+scenario 8 start 10500 towns 100 generation ms 36
+1 years pop 10500 peak 10500 live towns 100 states 100 animals 1145 buildings 1143 links 99 sea 0 ms 175
+10 years pop 12000 peak 12000 live towns 100 states 100 animals 2713 buildings 3537 links 231 sea 0 ms 1034
+peak KiB 17868 rss time quartiles 17300 17720 17772 17868 exit 0
+
+scenario 6 start 36 towns 4 generation ms 26
+1 years pop 39 peak 39 live towns 4 states 0 animals 307 buildings 9 links 0 sea 0 ms 1
+10 years pop 83 peak 83 live towns 4 states 4 animals 539 buildings 40 links 0 sea 0 ms 18
+100 years pop 1058 peak 1058 live towns 15 states 4 animals 817 buildings 291 links 30 sea 4 ms 518
+peak KiB 14040 rss time quartiles 13192 13552 13836 13836 exit 0
+
+scenario 9 start 180 towns 15 generation ms 29
+1 years pop 210 peak 210 live towns 15 states 15 animals 293 buildings 40 links 4 sea 0 ms 2
+10 years pop 355 peak 355 live towns 13 states 13 animals 371 buildings 174 links 5 sea 0 ms 28
+100 years pop 1280 peak 1301 live towns 12 states 12 animals 782 buildings 304 links 9 sea 4 ms 935
+peak KiB 14280 rss time quartiles 13708 14036 14036 14036 exit 0
+
+scenario 4 start 877 towns 14 generation ms 46
+1 years pop 959 peak 959 live towns 14 states 8 animals 346 buildings 254 links 17 sea 1 ms 16
+10 years pop 1751 peak 1751 live towns 20 states 8 animals 489 buildings 371 links 45 sea 1 ms 113
+100 years pop 4828 peak 4832 live towns 26 states 15 animals 819 buildings 953 links 79 sea 1 ms 2477
+peak KiB 14220 rss time quartiles 13932 14000 14156 14220 exit 0
+
+scenario 0 start 28 towns 3 generation ms 32
+1 years pop 34 peak 34 live towns 3 states 0 animals 319 buildings 8 links 2 sea 0 ms 1
+10 years pop 59 peak 59 live towns 3 states 3 animals 409 buildings 45 links 3 sea 0 ms 8
+100 years pop 970 peak 1046 live towns 11 states 4 animals 819 buildings 263 links 31 sea 0 ms 367
+200 years pop 484 peak 1046 live towns 9 states 3 animals 817 buildings 397 links 21 sea 0 ms 969
+300 years pop 706 peak 1046 live towns 5 states 4 animals 815 buildings 428 links 10 sea 0 ms 1555
+400 years pop 631 peak 1046 live towns 4 states 3 animals 818 buildings 450 links 6 sea 0 ms 2166
+500 years pop 674 peak 1046 live towns 4 states 3 animals 818 buildings 463 links 6 sea 0 ms 2757
+600 years pop 642 peak 1046 live towns 4 states 3 animals 817 buildings 478 links 6 sea 0 ms 3347
+700 years pop 666 peak 1046 live towns 4 states 3 animals 818 buildings 482 links 6 sea 0 ms 3935
+800 years pop 734 peak 1046 live towns 4 states 3 animals 816 buildings 498 links 6 sea 0 ms 4538
+900 years pop 681 peak 1046 live towns 4 states 3 animals 818 buildings 498 links 6 sea 0 ms 5140
+1000 years pop 685 peak 1046 live towns 4 states 3 animals 818 buildings 498 links 6 sea 0 ms 5749
+peak KiB 14284 rss time quartiles 13808 14092 14168 14260 exit 0
+
+128 generation 10 ms pack 1 ms load 0 ms bytes 66461 valid 1
+256 generation 29 ms pack 3 ms load 1 ms bytes 227326 valid 1
+512 generation 77 ms pack 11 ms load 4 ms bytes 723260 valid 1
+1024 generation 276 ms pack 33 ms load 13 ms bytes 2203313 valid 1
+2048 generation 1010 ms pack 106 ms load 43 ms bytes 6867727 valid 1
+peak KiB 127792 rss time quartiles 32880 84772 84772 115568 exit 0
+

@@ -1,0 +1,9 @@
+Test project (ASan, UBSan)
+    Start 1: mechanics
+1/2 Test #1: mechanics ........................   Passed    1.54 sec
+    Start 2: gui
+2/2 Test #2: gui ..............................   Passed    4.15 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   5.70 sec

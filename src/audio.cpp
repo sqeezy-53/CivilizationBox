@@ -1,0 +1,60 @@
+#include "audio.h"
+#include <QtMultimedia/QAudioDevice>
+#include <QtMultimedia/QMediaDevices>
+#include <cmath>
+void Audio::init() {
+    auto d = QMediaDevices::defaultAudioOutput();
+    if (d.isNull())
+        return;
+    QAudioFormat f;
+    f.setSampleRate(48000);
+    f.setChannelCount(2);
+    f.setSampleFormat(QAudioFormat::Int16);
+    if (!d.isFormatSupported(f))
+        return;
+    out = std::make_unique<QAudioSink>(d, f);
+    out->setBufferSize(24576);
+    io = out->start();
+}
+void Audio::play(int kind) {
+    tone = kind;
+    left = kind == 1 ? 3240 : 9600;
+}
+void Audio::stream(const std::array<int, 5> &v, int weather, bool water) {
+    if (!io || !out)
+        return;
+    int n = std::min<qsizetype>(out->bytesFree() / 4, 6144);
+    if (n <= 0)
+        return;
+    qint16 buf[12288];
+    constexpr double notes[]{261.63, 329.63, 392, 493.88, 440,    392, 329.63, 293.66,
+                             220,    329.63, 392, 523.25, 493.88, 392, 293.66, 246.94};
+    for (int i = 0; i < n; i++) {
+        double t = phase / 48000.;
+        phase++;
+        double beat = fmod(t, 1.8), note = notes[int(t / 1.8) % 16];
+        double music =
+            sin(beat * 1.74533) * (.19 * sin(6.283185 * note * t) + .09 * sin(3.141593 * note * t) +
+                                   .04 * sin(12.56637 * note * t));
+        seed = seed * 1664525u + 1013904223u;
+        double white = seed / 2147483648. - 1;
+        noise = .98 * noise + .02 * white;
+        double env =
+            noise * (water ? .83 : .44) * (.75 + .25 * sin(t * 1.1)) + (weather == 1 ? .09 * white : 0);
+        if (fmod(t, 13) < .28)
+            env += .07 * sin(6.283185 * (1850 + 800 * fmod(t, 13)) * fmod(t, 13)) * sin(fmod(t, 13) * 11.22);
+        double fx = left > 0 ? .25 *
+                                   sin(6.283185 *
+                                       (tone == 1   ? 660
+                                        : tone == 2 ? 880
+                                                    : 220) *
+                                       left / 48000.) *
+                                   left / (tone == 1 ? 3240 : 9600)
+                             : 0;
+        if (left > 0)
+            left--;
+        auto value = qint16((v[1] * music + v[2] * env + v[tone == 1 ? 4 : 3] * fx) * v[0] * 2.2);
+        buf[i * 2] = buf[i * 2 + 1] = value;
+    }
+    io->write(reinterpret_cast<char *>(buf), n * 4);
+}
