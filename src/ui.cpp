@@ -717,14 +717,6 @@ void Game::tools() {
             tip, i);
     }
     y += 135;
-    if (span > 1010)
-        btn(
-            {x + 545, y, 151, 27}, tr2("Занятия · F7", "Activity · F7"),
-            [this] {
-                opt.activities = !opt.activities;
-                preferences(true);
-            },
-            opt.activities, "", 14);
     btn({x, y, 92, 27}, toolName(0), [this] { choose(0); }, tool == 0, "", 13);
     btn({x + 97, y, 36, 27}, "−", [this] { radius = max(timed(tool) ? 1 : 0, radius - 1); });
     text({x + 133, y, 100, 27},

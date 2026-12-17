@@ -137,6 +137,22 @@ const QImage &Art::character(const Person &a, int facing, int pose) {
     } else if (a.race == 3) {
         box(9, top - 2, 3, 5, locks);
     }
+    if (a.job == Trader || a.job == Doctor || a.job == Scholar || a.job == Maker) {
+        for (int k = 0; k < 6; k++)
+            box(7 + k, y + k, 2, 1, rgb(0x633929));
+        box(12, y + 4, 6, 5, edge);
+        box(13, y + 5, 4, 3, rgb(a.job == Doctor ? 0xffefe0 : a.job == Scholar ? 0x764a8b : 0xc88142));
+        box(14, y + 5, 2, 1, gold);
+    }
+    if (a.job == Logger) {
+        box(6, top + 1, 10, 2, rgb(0xcf5240));
+        box(4, top + 2, 3, 2, rgb(0x9c3234));
+    }
+    if (a.job == Child) {
+        box(4, top, 4, 3, locks);
+        box(14, top, 4, 3, locks);
+        box(6, y, 10, 2, rgb(0xffd664));
+    }
     if (facing == 3)
         im = im.flipped(Qt::Horizontal);
     return frames.insert(key, im).value();

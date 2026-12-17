@@ -173,7 +173,9 @@ void World::citizens() {
         }
         if (age == 14 && (day - a.born) % Year == 0 && rnd(5) == 0)
             a.trait = rnd(12);
-        if (age >= 14 && a.job != King && (a.job == Child || ((day + a.id) % 48 == 0) || day - t.born < 2)) {
+        if (age >= 14 && a.job != King &&
+            (a.job == Child || ((day + a.id) % Year == 0 && !a.amount && a.taskEnd <= day && !a.commute) ||
+             day - t.born < 2)) {
             auto &j = jobs[a.town];
             if (a.job < Child)
                 j[a.job]--;
@@ -184,24 +186,37 @@ void World::citizens() {
                     need += 25;
                 if (k == Fisher && !t.b[Port])
                     need = 0;
-                int v = need * t.count - 100 * j[k] + rnd(60) + (k == Scholar && a.trait == 7 ? 65 : 0);
+                int v = need * t.count - 100 * j[k] + rnd(60) + (k == a.job ? 65 : 0) +
+                        (k == Scholar && a.trait == 7 ? 65 : 0);
                 if (v > score) {
                     score = v;
                     best = k;
                 }
             }
-            a.job = best;
+            if (a.job != best) {
+                a.job = best;
+                a.workplace = -1;
+                if (!a.amount && !a.commute) {
+                    a.goal = -1;
+                    a.taskEnd = 0;
+                    a.blocked = 0;
+                }
+            }
             j[best]++;
-            a.goal = -1;
         }
         if (a.id == controlled || onDuty(a.id))
             a.inside = a.commute = 0;
-        if (a.hunger > 54 && t.spend(Food, 1)) {
+        if ((!a.inside || a.hunger > 90) && a.hunger > 54 && t.spend(Food, 1)) {
+            if (a.act == Playing || a.act == Talking)
+                a.goal = -1;
             a.hunger -= 52;
             a.act = Eating;
             a.hp = min(100, a.hp + 2);
-            if (!onDuty(a.id))
+            if (!onDuty(a.id)) {
+                if (a.taskEnd > day)
+                    ++a.taskEnd;
                 continue;
+            }
         }
         if (onDuty(a.id)) {
             travel(a, delegates.value(a.id, returning.value(a.id)));
@@ -212,63 +227,108 @@ void World::citizens() {
             continue;
         }
         int home = a.home >= 0 ? t.houses[a.home].pos : t.pos;
-        if (a.inside && a.energy >= 94) {
-            if (traffic[a.pos] >= 2) {
-                int exit = arrival(a.pos, a.id + day, 1);
-                a.pos = a.prev = exit;
-            } else if (!traffic[a.pos]++)
-                trafficCells.push_back(a.pos);
-            a.inside = 0;
-            a.act = Working;
-            a.commute = 0;
-        }
-        if (a.inside || a.commute || (a.energy < 68 && (day + a.id % 3) % 16 == 5 && !a.amount) ||
-            a.energy < 12 || (a.act == Resting && a.energy < 94)) {
-            if (a.home >= 0 && !a.inside && a.commute < 28) {
-                a.act = Seeking;
-                a.goal = -1;
-                a.taskEnd = 0;
-                a.pos = approach(a, home, 1);
-                // Only count sustained failure to make progress towards the doorway.
-                if (dist(a.pos, home) < dist(a.prev, home))
-                    a.commute = 1;
-                else
-                    ++a.commute;
-                if (dist(a.pos, home) > 1 || !map[a.pos].walk())
-                    continue;
-                // Reserve the doorway through the end of this tick, including planting.
-                a.inside = 1;
-                a.commute = 0;
+        // The lighting cycle and the personal timetable share the same 48 ticks.
+        int hour = (day + Year + int(hash32(a.id) % 5) - 2) % Year;
+        bool night = hour >= 20 && hour < 34;
+        bool evening = hour >= 12 && hour < 20;
+        bool returningSoon = evening && hour + min(8, dist(a.pos, home)) >= 20;
+        if (a.inside && !night && a.energy >= 94 && !evening) {
+            int exit = entrance(home, a.pos, true);
+            if (exit < 0) {
+                a.act = Resting;
+                continue;
             }
-            // A failed trip or a missing home permits slower outdoor recovery.
+            if (!traffic[exit]++)
+                trafficCells.push_back(exit);
+            a.pos = a.prev = exit;
+            a.inside = a.commute = 0;
+            a.last = a.goal = -1;
+            a.taskEnd = 0;
+            a.act = Seeking;
+        }
+        bool onTask = (a.act == Working || a.act == Eating) && a.goal >= 0 && !a.amount;
+        bool finishWork = onTask && a.taskEnd > day;
+        // A scheduled break must not cancel an in-progress trip. A worker
+        // close to the destination finishes the shift before heading back.
+        bool nearWork = onTask && hour < 17 && dist(a.pos, a.goal) <= 4 && dist(a.pos, home) + hour < 22;
+        bool bedtime = night || (returningSoon && !finishWork && !nearWork && !a.amount);
+        if (a.inside || a.commute || bedtime || a.energy < 12 || (a.act == Resting && a.energy < 80)) {
+            if (!a.inside && a.home >= 0 && a.commute < 12) {
+                if (!a.commute) {
+                    a.last = -1;
+                    a.taskEnd = 0;
+                    a.blocked = 0;
+                }
+                a.act = Seeking;
+                a.goal = home;
+                if (entrance(home) < 0)
+                    a.commute = 12;
+                else {
+                    a.pos = approach(a, home, 1);
+                    if (dist(a.pos, home) < dist(a.prev, home))
+                        a.commute = 1;
+                    else
+                        ++a.commute;
+                    if (dist(a.pos, home) > 1 || !map[a.pos].walk())
+                        continue;
+                    a.inside = 1;
+                    a.commute = 0;
+                    a.goal = -1;
+                }
+            }
             a.act = Resting;
-            a.energy = min(100, a.energy + (a.inside ? 12 : 7));
-            if (a.energy >= 94)
+            a.energy = min(100, a.energy + (a.inside ? 12 : 5));
+            if (!night && a.energy >= 94)
                 a.commute = 0;
             continue;
         }
         a.energy = max(0, a.energy - (a.trait == 9 || a.race == 3 ? 1 : 2));
-        if (!a.amount && (day + a.id % 5) % 24 == (a.trait == 3 ? 15 : 16) && a.mate) {
-            auto *partner = person(a.mate);
-            if (partner && dist(a.pos, partner->pos) <= 3) {
+        if (!a.amount && !finishWork && !nearWork && evening) {
+            int kin = a.mate ? a.mate : (a.pa ? a.pa : a.pb);
+            auto *partner = kin ? person(kin) : nullptr;
+            if (partner && partner->town == a.town && !partner->inside && dist(a.pos, partner->pos) <= 2) {
                 a.act = Talking;
-                a.mood = 100;
-                a.pos = approach(a, partner->pos, 1);
-                partner->energy = min(100, partner->energy + 2);
+                a.goal = -1;
+                a.taskEnd = 0;
+                a.mood = min(100, a.mood + 10);
                 continue;
             }
         }
-        if (a.job == Child) {
-            a.act = Playing;
-            if (t.b[School] && !rnd(20))
-                a.skill = min(99, a.skill + 1);
-            if (a.goal < 0 || a.pos == a.goal || (day + a.id) % 11 == 0) {
-                int j = offset(home, rnd(9) - 4, rnd(9) - 4);
-                a.goal = (j >= 0 && map[j].walk()) ? j : home;
+        bool breakTime = hour >= 5 && hour <= 10 && (a.id + day / Year) % 3 == 0;
+        if (!a.amount && !finishWork && !nearWork && ((breakTime && !onTask) || a.job == Child || evening)) {
+            if (a.act != Playing || a.goal < 0 || !map[a.goal].land()) {
+                a.act = Playing;
+                a.goal = home;
+                a.taskEnd = 0;
+                a.last = -1;
+                int wanted = a.job == Child && !evening ? School : evening ? Garden : Market;
+                int best = evening ? 4 : 8;
+                for (auto &b : t.houses) {
+                    int d = dist(a.pos, b.pos);
+                    if (b.kind == wanted && d <= best && entrance(b.pos) >= 0) {
+                        a.goal = b.pos;
+                        best = d;
+                    }
+                }
+                if (a.goal == home && !evening) {
+                    int q = offset(home, int(hash32(a.id + day / Year) % 7) - 3,
+                                   int(hash32(a.id * 5 + day / Year) % 7) - 3);
+                    if (q >= 0 && map[q].walk())
+                        a.goal = q;
+                }
             }
-            if ((day + a.id) % 3 != 0)
-                a.pos = approach(a, a.goal, map[a.goal].road == 3 ? 1 : 0);
+            a.pos = approach(a, a.goal, 1);
+            if (dist(a.pos, a.goal) <= 1) {
+                a.mood = min(100, a.mood + 5);
+                if (a.job == Child && t.b[School] && !rnd(20))
+                    a.skill = min(99, a.skill + 1);
+            }
             continue;
+        }
+        if (a.act == Playing || a.act == Talking) {
+            a.goal = -1;
+            a.last = -1;
+            a.taskEnd = 0;
         }
         work(a, t);
     }
@@ -377,6 +437,8 @@ void World::ecology() {
             } else if (rules[Spread] && t.age > 50 && t.m > 25 && !rnd(4)) {
                 int j = offset(p, rnd(5) - 2, rnd(5) - 2);
                 if (j >= 0 && map[j].land() && !map[j].plant && !map[j].road && rnd(100) < map[j].f) {
+                    if (t.tree() && !plantingSpace(j))
+                        continue;
                     map[j].plant = t.plant;
                     map[j].age = 1;
                     mark(j);
@@ -384,6 +446,8 @@ void World::ecology() {
             }
         } else if (rules[Spread] && rnd(1000) < t.f) {
             t.plant = 1 + rnd(3);
+            if (t.tree() && !plantingSpace(p))
+                t.plant = 1;
             t.age = 0;
             mark(p);
         }
@@ -574,7 +638,7 @@ void World::tick() {
 
 // Keep existing valid reservations first. Vacancy lists are local to each town.
 // Assignment is deterministic in ID order, even after loading an overfull house.
-void World::assignBuildings() {
+void World::assignBuildings(bool allocate) {
     for (auto &t : towns) {
         t.homeless = t.housing = 0;
         t.residents.assign(t.houses.size(), 0);
@@ -592,7 +656,7 @@ void World::assignBuildings() {
         auto &t = towns[a.town];
         int n = t.houses.size();
         int i = a.home, j = a.workplace;
-        if (i < 0 || i >= n || t.residents[i] >= t.houses[i].capacity()) {
+        if (i < 0 || i >= n || entrance(t.houses[i].pos) < 0 || t.residents[i] >= t.houses[i].capacity()) {
             a.home = -1;
             a.inside = a.commute = 0;
         } else {
@@ -600,20 +664,75 @@ void World::assignBuildings() {
             if (dist(a.pos, t.houses[i].pos) > 1 || !map[a.pos].walk() || a.id == controlled)
                 a.inside = 0;
         }
-        if (j < 0 || j >= n || t.houses[j].profession() != a.job || t.workers[j] >= t.houses[j].jobs())
+        if (j < 0 || j >= n || entrance(t.houses[j].pos) < 0 || t.houses[j].profession() != a.job ||
+            t.workers[j] >= t.houses[j].jobs())
             a.workplace = -1;
         else
             ++t.workers[j];
+    }
+    if (allocate) {
+        // Couples and dependent children can join relatives without displacing other residents.
+        for (auto &a : people) {
+            if (a.town < 0 || a.home < 0 || a.inside || a.commute)
+                continue;
+            int relative = a.job == Child ? (a.pa ? a.pa : a.pb) : a.mate;
+            if (!relative)
+                continue;
+            auto *kin = person(relative);
+            if (!kin || kin->town != a.town || kin->home < 0 || kin->home == a.home)
+                continue;
+            auto &t = towns[a.town];
+            if (t.residents[kin->home] < t.houses[kin->home].capacity() &&
+                entrance(t.houses[kin->home].pos) >= 0) {
+                --t.residents[a.home];
+                a.home = kin->home;
+                ++t.residents[a.home];
+            }
+        }
     }
     for (auto &t : towns)
         for (int i = int(t.houses.size()) - 1; i >= 0; --i) {
             auto &h = t.houses[i];
             t.housing += h.capacity();
+            if (entrance(h.pos) < 0)
+                continue;
             if (h.capacity() > t.residents[i])
                 t.vacancies.push_back(i);
             if (h.jobs() > t.workers[i])
                 t.openings[h.profession()].push_back(i);
         }
+    if (!allocate) {
+        for (auto &a : people)
+            if (a.town >= 0 && a.home < 0)
+                towns[a.town].homeless++;
+        return;
+    }
+    // Check candidate routes without allocating a hash table and reconstructing a
+    // path for every vacancy. Keep the same four-way order and search budget as path().
+    vector<u8> visited;
+    vector<int> route;
+    auto reachable = [&](int from, int door) {
+        if (visited.empty())
+            visited.resize(map.size());
+        for (int p : route)
+            visited[p] = 0;
+        route.clear();
+        route.push_back(from);
+        visited[from] = 1;
+        for (int j = 0; j < int(route.size()) && j < 1500; j++) {
+            int p = route[j];
+            if (p == door)
+                return true;
+            for (int d : {1, -1, n, -n}) {
+                int q = p + d;
+                if (q < 0 || q >= n * n || visited[q] || dist(p, q) > 1 || !map[q].walk())
+                    continue;
+                visited[q] = 1;
+                route.push_back(q);
+            }
+        }
+        return false;
+    };
     for (auto &a : people) {
         if (a.town < 0 || a.town >= int(towns.size()))
             continue;
@@ -629,7 +748,8 @@ void World::assignBuildings() {
                 for (int id : {a.mate, a.pa, a.pb})
                     if (id)
                         if (auto *p = person(id); p && p->town == a.town && p->home >= 0 &&
-                                                  t.residents[p->home] < t.houses[p->home].capacity()) {
+                                                  t.residents[p->home] < t.houses[p->home].capacity() &&
+                                                  entrance(t.houses[p->home].pos) >= 0) {
                             a.home = p->home;
                             break;
                         }
@@ -639,9 +759,21 @@ void World::assignBuildings() {
         if (a.workplace < 0 && a.job >= 0 && a.job < Child) {
             auto &v = t.openings[a.job];
             if (!v.empty()) {
-                int i = a.workplace = v.back();
+                auto cost = [&](int i) {
+                    return dist(a.home < 0 ? a.pos : t.houses[a.home].pos, t.houses[i].pos) +
+                           12 * t.workers[i] / t.houses[i].jobs();
+                };
+                auto best =
+                    std::min_element(v.begin(), v.end(), [&](int i, int j) { return cost(i) < cost(j); });
+                int i = *best;
+                if (t.houses[i].pos == a.avoid)
+                    continue;
+                int door = entrance(t.houses[i].pos, a.pos);
+                if (door < 0 || (dist(a.pos, door) > 1 && !reachable(a.pos, door)))
+                    continue;
+                a.workplace = i;
                 if (++t.workers[i] >= t.houses[i].jobs())
-                    v.pop_back();
+                    v.erase(best);
             }
         }
     }

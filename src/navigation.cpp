@@ -14,6 +14,29 @@ void World::beginTraffic() {
         if (!a.inside && !traffic[a.pos]++)
             trafficCells.push_back(a.pos);
 }
+// Walkable perimeter squares are entrances. A diagonal requires an open side.
+int World::entrance(int building, int from, bool exiting) const {
+    int best = -1, score = INT_MAX;
+    for (int dir = 0; dir < 8; dir++) {
+        int dx = array<int, 8>{0, -1, 1, 0, -1, 1, 1, -1}[dir],
+            dy = array<int, 8>{1, 0, 0, -1, 1, 1, -1, -1}[dir];
+        int q = offset(building, dx, dy);
+        if (q < 0 || !map[q].walk())
+            continue;
+        if (dx && dy && !map[offset(building, dx, 0)].walk() && !map[offset(building, 0, dy)].walk())
+            continue;
+        int load = traffic.empty() ? 0 : traffic[q];
+        if (exiting && load >= 2)
+            continue;
+        int s = (from >= 0 ? dist(q, from) * 10 : 0) + (map[q].road ? 0 : 2) + (dx && dy ? 2 : 0) +
+                (exiting ? load * 12 : 0);
+        if (s < score) {
+            score = s;
+            best = q;
+        }
+    }
+    return best;
+}
 int World::approach(Person &a, int dest, int reach) {
     int p = a.pos;
     if (dest < 0 || dist(p, dest) <= reach)
@@ -33,7 +56,7 @@ int World::approach(Person &a, int dest, int reach) {
         int j = at(x + dx, y + dy);
         if (!open(j) || traffic[j] >= 2)
             continue;
-        if (dx && dy && !open(at(x + dx, y)) && !open(at(x, y + dy)))
+        if (dx && dy && (!open(at(x + dx, y)) || !open(at(x, y + dy))))
             continue;
         int score = length(x + dx, y + dy) + (dx && dy ? 4 : 0) - (map[j].road ? 5 : 0) +
                     min(22, int(traffic[j]) * 10) + (j == a.last ? 26 : 0);
@@ -67,7 +90,7 @@ int World::approach(Person &a, int dest, int reach) {
                 if (!open(j) || (k == 0 && (traffic[j] >= 2 || j == a.last)))
                     continue;
                 int first = k == 0 ? j : cur.first;
-                if (length(x + dx, y + dy) < base) {
+                if (dist(j, dest) <= reach || (base > 80 && length(x + dx, y + dy) < base)) {
                     best = first;
                     solved = true;
                     break;

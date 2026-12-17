@@ -60,7 +60,7 @@ enum Tool {
     AnimalTool = 80,
 };
 struct SettingsData {
-    bool shake = false, activities = false;
+    bool shake = false;
     bool en = false, names = true, tips = true, autosave = true, lights = true, water = true, fx = true,
          border = false, notify = true;
     int fps = 60, scale = 100, sens = 100, speed = 100, detail = 100;

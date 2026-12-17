@@ -43,7 +43,6 @@ void Game::preferences(bool save) {
 #define OPT(x) get(#x, opt.x)
     OPT(en);
     OPT(shake);
-    OPT(activities);
     OPT(names);
     OPT(tips);
     OPT(autosave);

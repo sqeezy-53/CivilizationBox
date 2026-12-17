@@ -434,7 +434,7 @@ int main(int argc, char **argv) {
     check(sleeper.inside && sleeper.energy > 6 && block.dist(sleeper.pos, plaza + 1) == 1,
           "recovery after entering");
     World restored;
-    check(restored.unpack(block.pack()) && restored.people.front().inside, "CBOX007 indoor state");
+    check(restored.unpack(block.pack()) && restored.people.front().inside, "CBOX008 indoor state");
     for (int i = 0; i < 10; i++)
         block.citizens();
     check(!sleeper.inside && sleeper.energy > 60, "leave after sleep");

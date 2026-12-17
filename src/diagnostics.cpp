@@ -131,10 +131,9 @@ int diagnostics(Game &a, QString dir) {
     click(at.x(), at.y());
     check(a.inspect == Citizen && a.selected == visibleId, "inspect visible sprite by clicking");
     shot("person");
-    a.opt.activities = true;
+
     a.zoom = a.target = 42;
-    shot("activities");
-    a.opt.activities = false;
+    shot("street-clean");
     a.zoom = a.target = 24;
     item("Семья");
     check(a.dossier == 1, "family tab");
@@ -591,7 +590,9 @@ int diagnostics(Game &a, QString dir) {
     for (int k = 0; k < 11; k++)
         check(a.art.animals[k][0] != a.art.animals[k][0].flipped(Qt::Horizontal), "directional fauna art");
     a.opt = SettingsData{};
-    check(!a.opt.activities, "activity labels off by default");
+    auto prior = a.grab().toImage();
+    QTest::keyClick(&a, Qt::Key_F7);
+    check(a.grab().toImage() == prior, "no F7 activity overlay");
     World cityDemo;
     cityDemo.scenario(4);
     for (int k = 0; k < 110; k++)
@@ -712,6 +713,135 @@ int diagnostics(Game &a, QString dir) {
     }
     a.w.map[oak].plant = 0;
     check(still != crown(), "tree visible inside sampled region");
+    World daily;
+    daily.scenario(4);
+    while (daily.day < Year * 8 + 30)
+        daily.tick();
+    a.resize(1600, 900);
+    a.start(std::move(daily));
+    a.rate = 2;
+    a.opt.names = false;
+    a.opt.lights = true;
+    a.opt.notify = false;
+    a.clean = true;
+    a.focus(a.w.towns[0].pos, 38);
+    a.zoom = a.target;
+    paint();
+    int start = a.w.day;
+    vector<int> candidates;
+    for (auto &person : a.w.people)
+        if (!person.town && person.job != Child && !a.w.onDuty(person.id))
+            candidates.push_back(person.id);
+    check(candidates.size() >= 3, "three subjects available");
+    QRandomGenerator draws(1890);
+    vector<int> sample;
+    for (int i = 0; i < 3; i++) {
+        int next = draws.bounded(int(candidates.size()));
+        sample.push_back(candidates[next]);
+        candidates.erase(candidates.begin() + next);
+    }
+    QFile diary(dir + "/routine.csv");
+    check(diary.open(QFile::WriteOnly | QFile::Text), "open activity trace");
+    QTextStream out(&diary);
+    out << "tick,id,job,activity,position,home,workplace,destination,inside,energy,hunger,working\n";
+    int nightCount = 0, awake = 0, workCount = 0, commuting = 0;
+    QSet<int> observed;
+    bool realTime = QGuiApplication::platformName() == "wayland";
+    QElapsedTimer animation;
+    animation.start();
+    for (int frame = 1; frame <= Year * 5; frame++) {
+        a.step(.05);
+        if (realTime) {
+            paint();
+            int wait = frame * 50 - int(animation.elapsed());
+            if (wait > 0)
+                QTest::qWait(wait);
+        }
+        if (frame % 5)
+            continue;
+        int hour = a.w.day % Year, indoors = 0, workers = 0, going = 0, housed = 0;
+        for (int id : sample)
+            if (auto *p = a.w.person(id)) {
+                out << hour << ',' << p->id << ',' << a.job(p->job) << ',' << p->act << ',' << p->pos << ','
+                    << p->home << ',' << p->workplace << ',' << p->goal << ',' << p->inside << ','
+                    << p->energy << ',' << p->hunger << ',' << (p->act == Working && p->taskEnd > a.w.day)
+                    << '\n';
+            }
+        for (auto &p : a.w.people) {
+            if (p.town < 0 || a.w.onDuty(p.id))
+                continue;
+            if (p.town == 0) {
+                indoors += p.inside;
+                going += p.commute > 0;
+                housed += p.home >= 0;
+            }
+            if (p.act != Working || p.taskEnd <= a.w.day || p.goal < 0 || p.prev != p.pos || p.inside)
+                continue;
+            if (p.town == 0)
+                ++workers;
+            if (p.job > Doctor || p.job == Scout || observed.contains(p.job))
+                continue;
+            if (p.job == Logger && !a.w.map[p.goal].tree())
+                continue;
+            if (p.job == Builder && p.goal != a.w.towns[p.town].site)
+                continue;
+            if (p.job == Fisher && a.w.map[p.goal].road != 3)
+                continue;
+            if (p.job == Miner && !a.w.map[p.goal].qty && a.w.map[p.goal].h <= 53)
+                continue;
+            if (p.job == Scholar || p.job == Doctor || p.job == Trader || p.job == Maker || p.job == Farmer) {
+                if (p.workplace < 0 || a.w.towns[p.town].houses[p.workplace].pos != p.goal)
+                    continue;
+            }
+            observed.insert(p.job);
+            auto cx = a.cx, cy = a.cy, zoom = a.zoom;
+            a.focus(p.pos, 59);
+            a.zoom = a.target;
+            shot("work-" + a.num(p.job));
+            double fraction = a.acc;
+            a.acc = .57;
+            shot("motion-" + a.num(p.job));
+            a.acc = fraction;
+            a.cx = cx;
+            a.cy = cy;
+            a.zoom = a.target = zoom;
+        }
+        if (hour == 24 || hour == 0 || hour == 38 || hour == 19) {
+            std::cout << "1x hour " << hour << " town " << a.w.towns.front().count << " housed " << housed
+                      << " inside " << indoors << " returning " << going << " working " << workers
+                      << std::endl;
+            shot(hour == 0 ? "daylight" : hour == 24 ? "sleep" : hour == 38 ? "morning" : "evening");
+        }
+        if (hour == 24)
+            nightCount = indoors;
+        if (!hour)
+            awake = housed - indoors;
+        workCount += workers;
+        commuting += going;
+    }
+    std::cout << "cycle " << a.w.day - start << " ticks " << animation.elapsed() << " ms, observed jobs "
+              << observed.size() << std::endl;
+    check(a.w.day == start + Year && awake > 0 && nightCount > 0 && commuting && workCount &&
+              observed.size() >= 3,
+          "1x sleep, wake, commute and work");
+    a.clean = false;
+    a.compact = true;
+    a.rate = 0;
+    for (auto &p : a.w.people)
+        if (!p.town && p.inside) {
+            a.inspect = Citizen;
+            a.dossier = 0;
+            a.selected = p.id;
+            a.scroll = 0;
+            a.focus(p.pos, 42);
+            a.zoom = a.target;
+            shot("sleep-inspector");
+            a.inspect = BuildingInfo;
+            a.selected = 0;
+            a.sub = p.home;
+            shot("house-inspector");
+            break;
+        }
     return 0;
 }
 

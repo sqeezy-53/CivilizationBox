@@ -7,7 +7,9 @@ void World::work(Person &a, Town &t) {
         if (a.goal < 0 || !map[a.goal].land()) {
             a.goal = t.pos;
             int closest = dist(a.pos, t.pos) + 4;
-            int facility = a.cargo == Wood ? Mill : a.cargo == Stone || a.cargo == Iron ? Mine : Market;
+            int facility = a.cargo == Wood                                          ? Mill
+                           : a.cargo == Stone || a.cargo == Iron || a.cargo == Gems ? Mine
+                                                                                    : Market;
             for (auto &h : t.houses)
                 if (h.kind == Store || h.kind == facility || h.kind == Farm) {
                     if (h.kind == Farm && a.job != Farmer)
@@ -24,7 +26,9 @@ void World::work(Person &a, Town &t) {
             t.add(a.cargo, a.amount);
             a.amount = 0;
             a.goal = -1;
-        } else if ((day + a.id) % 16 == 0) {
+            a.blocked = 0;
+        } else if (a.pos == a.prev && ++a.blocked >= 5) {
+            a.blocked = 0;
             // Isolated outposts can leave parcels for a local collector.
             if (dist(a.pos, t.pos) <= 4) {
                 t.add(a.cargo, a.amount);
@@ -34,9 +38,14 @@ void World::work(Person &a, Town &t) {
         }
         return;
     }
+    if (a.goal < 0 && a.taskEnd > day && a.avoid >= 0) {
+        a.act = Seeking;
+        return;
+    }
     a.act = Working;
     if (a.goal < 0 || !map[a.goal].land() || (a.job == Builder && t.site >= 0 && a.goal != t.site)) {
         a.goal = t.pos;
+        a.taskEnd = 0;
         int best = -100;
         int range = a.job == Scout ? 16 : a.job == Miner || a.job == Logger ? 10 : 6;
         for (int k = 0; k < 8; k++) {
@@ -54,9 +63,25 @@ void World::work(Person &a, Town &t) {
                 a.goal = j;
             }
         }
+        if (a.job == Logger || a.job == Miner) {
+            int score = INT_MAX;
+            for (int dy = -10; dy <= 10; ++dy)
+                for (int dx = -10; dx <= 10; ++dx) {
+                    int q = offset(a.pos, dx, dy);
+                    if (q < 0 || q == a.avoid || dist(q, t.pos) > 18 || map[q].road || !map[q].land())
+                        continue;
+                    if (a.job == Logger ? (!map[q].tree() || map[q].age < 15) : !map[q].qty)
+                        continue;
+                    int cost = dist(q, a.pos) * 4 + int(hash32(q + a.id) % 7);
+                    if (cost < score && entrance(q) >= 0) {
+                        score = cost;
+                        a.goal = q;
+                    }
+                }
+        }
         if (a.job == Builder && t.site >= 0)
             a.goal = t.site;
-        if (a.workplace >= 0 && a.workplace < int(t.houses.size()) &&
+        if (a.job != Miner && a.job != Logger && a.workplace >= 0 && a.workplace < int(t.houses.size()) &&
             t.houses[a.workplace].profession() == a.job && t.houses[a.workplace].pos != a.avoid &&
             (a.job != Farmer || rnd(4) != 0))
             a.goal = t.houses[a.workplace].pos;
@@ -71,6 +96,8 @@ void World::work(Person &a, Town &t) {
 
         if (a.blocked >= 4) {
             a.avoid = a.goal;
+            if (a.workplace >= 0 && a.workplace < int(t.houses.size()) && t.houses[a.workplace].pos == a.goal)
+                a.workplace = -1;
             a.goal = -1;
             a.blocked = 0;
             a.taskEnd = day + 2;
@@ -79,13 +106,15 @@ void World::work(Person &a, Town &t) {
         if (a.goal < 0 || dist(a.pos, a.goal) > reach)
             return;
     }
+    a.blocked = 0;
     if (a.taskEnd <= day) {
-        a.taskEnd = day + 2 + (a.id % 2);
+        a.taskEnd = day + 2 + int(a.pos != a.prev) + (a.id % 2);
         return;
     }
     if (day + 1 < a.taskEnd)
         return;
     a.taskEnd = 0;
+    a.avoid = -1;
     int resource = a.goal;
     a.goal = -1;
     auto &u = map[resource];
@@ -125,7 +154,7 @@ void World::work(Person &a, Town &t) {
             for (int d : {1, -1, n, -n}) {
                 int q = resource + d;
                 if (q < 0 || q >= n * n || dist(q, resource) != 1 || !map[q].walk() || map[q].road ||
-                    map[q].plant || traffic[q])
+                    map[q].plant || !plantingSpace(q))
                     continue;
                 map[q].plant = 3;
                 map[q].age = 0;
@@ -203,6 +232,18 @@ void World::build(int i) {
         if (t.houses.size() >= 256)
             return;
         int k = -1;
+        if (day && t.homeless && t.knows(Masonry) && t.stock[Wood] >= 10 && t.stock[Stone] >= 10 &&
+            t.labor >= 60) {
+            for (auto &b : t.houses)
+                if (b.kind == House && b.level < 3) {
+                    t.spend(Wood, 10);
+                    t.spend(Stone, 10);
+                    t.labor -= 60;
+                    ++b.level;
+                    ++t.b[House];
+                    return;
+                }
+        }
         if (!t.b[Farm])
             k = Farm;
         else if (t.homeless || t.beds() < t.count + 2 || !t.b[House])
@@ -228,8 +269,33 @@ void World::build(int i) {
                 k = j;
                 break;
             }
+            // Expand busy workplaces when the town can afford a second site.
+            // Jobs are limited per level, not per town.
+            if (k < 0 && day && t.stock[Wood] >= 12 && t.stock[Stone] >= 6) {
+                array<int, Child + 1> demand{};
+                for (auto &resident : people)
+                    if (resident.town == i)
+                        ++demand[resident.job];
+                for (int type : {Farm, Mill, Mine, Workshop, Market, Hospital, Library}) {
+                    HouseData site{0, type};
+                    if (!t.b[type])
+                        continue;
+                    int seats = t.b[type] * site.jobs();
+                    if (type == Library)
+                        seats += t.b[School] * site.jobs();
+                    if (demand[site.profession()] > seats) {
+                        k = type;
+                        break;
+                    }
+                }
+            }
             if (k < 0 && t.b[Farm] < 1 + t.count / 28)
                 k = Farm;
+            // Add storage when harvested supplies risk spoilage.
+            int limit = 60 + t.count * 3 + t.b[Store] * 180;
+            if (k < 0 && day && t.stock[Wood] >= 18 && t.stock[Stone] >= 10 &&
+                (t.stock[Grain] > limit || t.stock[Wood] > limit || t.stock[Food] >= limit))
+                k = Store;
             if (k < 0 && t.beds() < t.count + 8)
                 k = House;
             if (k < 0) {
@@ -269,7 +335,7 @@ void World::build(int i) {
                         busy = true;
                         break;
                     }
-                if (busy)
+                if (busy || entrance(p) < 0)
                     continue;
                 int street = 0;
                 for (int s : {1, -1, n, -n})
@@ -299,6 +365,7 @@ void World::build(int i) {
             }
         if (j < 0)
             return;
+        t.frame = 0;
         t.site = j;
         t.plan = k;
     }
@@ -309,6 +376,8 @@ void World::build(int i) {
         t.plan = t.site = -1;
         return;
     }
+    if (!traffic.empty() && traffic[p] && t.frame > 0)
+        return;
     if (map[p].tree() || (!traffic.empty() && traffic[p])) {
         t.plan = t.site = -1;
         return;
@@ -330,6 +399,11 @@ void World::build(int i) {
             bridges++;
     if (t.stock[Wood] < cost + bridges * 2)
         return;
+    if (day && k == House && t.frame < 2) {
+        ++t.frame;
+        return;
+    }
+    t.frame = 0;
     t.bricks -= clay;
     t.spend(Wood, cost);
     t.spend(Stone, stone);
@@ -338,6 +412,11 @@ void World::build(int i) {
     t.houses.push_back({p, k});
     map[p].plant = 0;
     map[p].road = 3;
+    int front = offset(p, 0, 1);
+    if (front >= 0 && map[front].tree()) {
+        map[front].plant = 0;
+        mark(front);
+    }
     mark(p);
     for (int cur : route) {
         auto &u = map[cur];
@@ -470,8 +549,7 @@ void World::economy() {
         }
         if (t.custom == 1 && day % 12 == 0 && rules[Spread]) {
             int j = offset(t.pos, rnd(15) - 7, rnd(15) - 7);
-            if (j >= 0 && map[j].land() && !map[j].road && !map[j].plant &&
-                (traffic.empty() || !traffic[j])) {
+            if (plantingSpace(j) && !map[j].plant) {
                 map[j].plant = 6;
                 map[j].age = 1;
                 mark(j);
@@ -525,7 +603,8 @@ void World::settle(int i) {
                 a.moved = day;
                 a.pos = a.prev = arrival(j, a.id, 2);
                 a.goal = a.workplace = a.home = -1;
-                a.inside = a.commute = 0;
+                a.inside = a.commute = a.taskEnd = a.blocked = 0;
+                a.last = a.avoid = -1;
                 a.mate = 0;
                 if (++count == 10)
                     break;
@@ -660,7 +739,8 @@ void World::politics() {
                             a.moved = day;
                             a.prev = a.pos = arrival(dest.pos, a.id, 3);
                             a.goal = a.workplace = a.home = -1;
-                            a.inside = a.commute = 0;
+                            a.inside = a.commute = a.taskEnd = a.blocked = 0;
+                            a.last = a.avoid = -1;
                             if (a.mate) {
                                 if (auto *m = person(a.mate))
                                     m->mate = 0;

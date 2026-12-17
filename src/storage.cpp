@@ -4,6 +4,7 @@ namespace {
 struct Archive {
     QByteArray buf;
     qsizetype pos = 0;
+    bool population = true;
     bool political = true, expanded = true;
     bool modern = true, living = true, housing = true;
     bool read = false, ok = true, legacy = false;
@@ -161,6 +162,9 @@ struct Archive {
                         fields(l.start, l.end, l.capital, l.ruler, l.color, l.lastWar);
                         string(l.name);
                     }
+                    if (population)
+                        for (auto &t : w.towns)
+                            field(t.frame);
                 }
             }
         }
@@ -239,8 +243,8 @@ bool World::valid() const {
         if (t.labor < 0 || t.labor > 10000000 || t.research < 0 || t.research > 1000000000 || t.wealth < 0 ||
             t.wealth > 1000000 || t.unrest < 0 || t.unrest > 100 || !coord(t.pos) || !town(t.realm) ||
             t.race < 0 || t.race > 3 || t.custom < 0 || t.custom > 7 || t.tech < 0 || t.tech > 1023 ||
-            t.plan < -1 || t.plan >= Buildings || (t.plan >= 0 && !coord(t.site)) || t.count < 0 ||
-            t.count > 50000)
+            t.frame < 0 || t.frame > 2 || t.plan < -1 || t.plan >= Buildings ||
+            (t.plan >= 0 && !coord(t.site)) || t.count < 0 || t.count > 50000)
             return false;
         for (int k : t.stock)
             if (k < 0 || k > 1000000)
@@ -315,13 +319,13 @@ QByteArray World::pack() const {
     if (!a.ok)
         return {};
     auto data = qCompress(a.buf, 2);
-    return "CBOX007" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
+    return "CBOX008" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
 }
 bool World::unpack(const QByteArray &b) {
     if (b.size() < 44 || b.size() > 96000000 ||
         (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") &&
          !b.startsWith("CBOX004") && !b.startsWith("CBOX005") && !b.startsWith("CBOX006") &&
-         !b.startsWith("CBOX007")) ||
+         !b.startsWith("CBOX007") && !b.startsWith("CBOX008")) ||
         qFromBigEndian<U>(b.constData() + 39) > 96000000)
         return false;
     auto data = b.mid(39);
@@ -329,7 +333,8 @@ bool World::unpack(const QByteArray &b) {
         return false;
     Archive a;
     a.read = true;
-    a.political = b.startsWith("CBOX007");
+    a.population = b.startsWith("CBOX008");
+    a.political = a.population || b.startsWith("CBOX007");
     a.expanded = a.political || b.startsWith("CBOX006");
     a.housing = a.expanded || b.startsWith("CBOX005");
     a.living = a.housing || b.startsWith("CBOX004");
@@ -359,7 +364,7 @@ bool World::unpack(const QByteArray &b) {
     if (!w.consistent())
         return false;
     w.regroup();
-    w.assignBuildings();
+    w.assignBuildings(!a.population);
     *this = std::move(w);
     return true;
 }

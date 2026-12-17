@@ -215,7 +215,7 @@ void Game::render() {
         if (profiling)
             costs[1] += paintTime.nsecsElapsed();
         if (opt.lights) {
-            int alpha = int((1 - cos((w.day + acc) * .392699)) * 46);
+            int alpha = int((1 - cos((w.day + acc) * (6.28318530718 / Year))) * 46);
             g->fillRect(mapRect, Color(22, 21, 81, alpha));
             if (alpha > 48 && z > 8)
                 for (auto &t : w.towns)

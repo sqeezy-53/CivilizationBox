@@ -503,13 +503,15 @@ void Game::apply(int p) {
                 u.h = h;
             }
             if (u.land()) {
+                if (tool == Tree && !w.plantingSpace(j))
+                    continue;
                 if (tool == Tree || tool == Plant) {
                     u.plant = tool == Tree ? 3 + w.rnd(4) : 8;
                     u.age = 32;
                 }
                 if (tool == Grow) {
                     u.age = 120;
-                    if (!u.plant)
+                    if (!u.plant && w.plantingSpace(j))
                         u.plant = 3;
                 }
                 if (tool == Soil)
@@ -747,13 +749,6 @@ void Game::keyPressEvent(QKeyEvent *e) {
     if (skipEnd) {
         if (k == Qt::Key_Escape)
             skipEnd = 0;
-        return;
-    }
-    if (page == Play && k == Qt::Key_F7 && !e->isAutoRepeat()) {
-        opt.activities = !opt.activities;
-        toastMsg(opt.activities ? tr2("Занятия видны", "Activity visible")
-                                : tr2("Занятия скрыты", "Activity hidden"));
-        update();
         return;
     }
     if (page == Play && k == Qt::Key_F6 && !e->isAutoRepeat()) {

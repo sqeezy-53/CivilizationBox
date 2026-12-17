@@ -164,6 +164,10 @@ struct HouseData {
     int capacity() const { return kind == House ? 7 * level : 0; }
     int profession() const {
         switch (kind) {
+        case Mine:
+            return Miner;
+        case Mill:
+            return Logger;
         case Farm:
             return Farmer;
         case Port:
@@ -212,6 +216,7 @@ struct Settlement {
     int left = -1, right = -1, reason = Pending, claim = -1;
 };
 struct Town {
+    int frame = 0;
     int polity = -1;
     int pos = 0, race = 0, realm = 0, born = 0, count = 0, leader = 0, tech = 0, research = 0, labor = 0,
         plan = -1, site = -1, wealth = 0, unrest = 0, lastColony = -1000, custom = 0;
@@ -381,6 +386,17 @@ struct World {
     void beginTraffic();
     int arrival(int p, int id, int radius);
     vector<int> street(int a, int b, bool bridge) const;
+    bool plantingSpace(int p) const {
+        if (p < 0 || !map[p].land() || map[p].road || (!traffic.empty() && traffic[p]))
+            return false;
+        for (int d : {1, -1, n, -n}) {
+            int q = p + d;
+            if (q >= 0 && q < n * n && dist(p, q) == 1 && map[q].road == 3)
+                return false;
+        }
+        return true;
+    }
+    int entrance(int building, int from = -1, bool exiting = false) const;
     int approach(Person &, int dest, int reach = 0);
     vector<Person> people;
     vector<Ancestor> dead;
@@ -418,7 +434,7 @@ struct World {
     void tick();
     void ecology();
     void census();
-    void assignBuildings();
+    void assignBuildings(bool allocate = true);
     void citizens();
     void economy();
     void politics();

@@ -289,7 +289,7 @@ void Game::settings() {
     toggle(x, y + 410, 201, tr2("Частицы", "Particles"), opt.fx);
     toggle(x + 209, y + 410, 201, tr2("Имена", "Names"), opt.names);
     toggle(x, y + 456, 201, tr2("Дрожание", "Camera shake"), opt.shake);
-    toggle(x + 209, y + 456, 201, tr2("Занятия", "Activities"), opt.activities);
+
     x += 464;
     for (int i = 0; i < 5; i++)
         slider(x, y + i * 45, 406,
@@ -800,13 +800,42 @@ void Game::inspector() {
                 else if (a->act == Resting)
                     activity = a->home < 0 ? tr2("Сон · нет жилья", "Sleep · no home")
                                            : tr2("Сон · путь закрыт", "Sleep · blocked");
+                else if (a->act == Playing)
+                    activity = a->job == Child ? tr2("Играет", "Playing") : tr2("Прогулка", "On a walk");
+                else if (a->act == Talking)
+                    activity = tr2("Общение с семьёй", "Family time");
+                else if (a->act == Seeking && !a->commute && a->taskEnd > w.day)
+                    activity = tr2("Ждёт прохода", "Waiting for access");
                 else if (a->commute)
                     activity = tr2("Идёт домой", "Going home");
                 else if (a->act == Working && a->blocked)
                     activity = tr2("Ищет проход", "Finding route");
                 else if (a->act == Working && a->taskEnd <= w.day && a->goal >= 0)
                     activity = tr2("Идёт на работу", "Going to work");
+                QString destination;
+                if (a->goal >= 0 && a->town >= 0 && !w.onDuty(a->id)) {
+                    auto &town = w.towns[a->town];
+                    if (a->goal == town.pos)
+                        destination = tr2("Площадь", "Plaza");
+                    if (a->goal == town.site)
+                        destination = tr2("Стройка", "Work site");
+                    if (w.map[a->goal].tree())
+                        destination = tr2("Дерево", "Tree");
+                    for (auto &site : town.houses)
+                        if (site.pos == a->goal) {
+                            destination = building(site.kind);
+                            if (a->act == Playing)
+                                activity = site.kind == Market   ? tr2("Посещение рынка", "Market visit")
+                                           : site.kind == School ? tr2("Учёба", "School")
+                                                                 : tr2("Прогулка", "Walking");
+                            break;
+                        }
+                    if (a->act == Working && a->taskEnd > w.day && !destination.isEmpty())
+                        activity = tr2("Работа · ", "Work · ") + destination;
+                }
                 row(tr2("Занятие", "Action"), activity, gold());
+                if (!destination.isEmpty())
+                    row(tr2("Цель", "Goal"), destination, mint());
                 row(tr2("Черта", "Trait"), trait(a->trait) + (a->gift ? " ✦" : ""));
                 line += 5;
                 for (int k = 0; k < 4; k++) {
@@ -868,6 +897,10 @@ void Game::inspector() {
                              focus(w.towns[town].houses[sub].pos, 40);
                          });
                 };
+                if (a->home < 0)
+                    row(tr2("Дом", "Home"), tr2("Нет места", "No vacancy"), gold());
+                if (a->workplace < 0 && a->job != Child)
+                    row(tr2("Работа", "Work"), tr2("Без закрепления", "No fixed site"));
                 location(a->home, tr2("Дом", "Home"));
                 location(a->workplace, tr2("Работа", "Work"));
                 bool fav = std::find(w.favorites.begin(), w.favorites.end(), a->id) != w.favorites.end();
@@ -987,6 +1020,16 @@ void Game::inspector() {
             head2(building(b.kind), &art.house[t.race][b.kind]);
             row(tr2("Уровень", "Level"), num(b.level));
             row(tr2("Стиль", "Style"), race(t.race));
+            row(tr2("Состояние", "Status"), tr2("Построено", "Complete"));
+            if (b.kind == House) {
+                row(tr2("Улучшение", "Upgrade"),
+                    b.level >= 3                                ? tr2("Макс. уровень", "Max level")
+                    : !t.knows(Masonry)                         ? tr2("Нужна кладка", "Masonry needed")
+                    : t.stock[Wood] < 10 || t.stock[Stone] < 10 ? tr2("Мало сырья", "Need materials")
+                    : t.labor < 60                              ? tr2("Нужен труд", "Needs labour")
+                                                                : tr2("Возможно", "Available"),
+                    gold());
+            }
             int total = 0, in = 0;
             for (auto &a : w.people)
                 if (a.town == i && (b.capacity() ? a.home : a.workplace) == sub) {
@@ -1004,13 +1047,8 @@ void Game::inspector() {
                     box({x, line + 2, 309. * in / places, 9}, mint(), 3, Qt::transparent);
                 line += 18;
                 row(tr2("Свободно", "Free"), num(places - total));
-                if (b.capacity()) {
-                    bool door = false;
-                    for (int u = -1; u <= 1; u++)
-                        for (int v = -1; v <= 1; v++) {
-                            int q = w.offset(b.pos, u, v);
-                            door |= q >= 0 && w.map[q].walk();
-                        }
+                {
+                    bool door = w.entrance(b.pos) >= 0;
                     row(tr2("Вход", "Doorway"),
                         door ? tr2("Свободен", "Open") : tr2("Заблокирован", "Blocked"),
                         door ? mint() : gold());

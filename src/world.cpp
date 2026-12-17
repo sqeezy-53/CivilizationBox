@@ -235,11 +235,12 @@ void World::scenario(int s) {
             int p = suitable(rnd(n * n), i % 4, 9);
             if (p < 0 || near(p, 39) >= 0 || dist(p, n * n / 2 + n / 2) > 100)
                 continue;
-            if (s == 4) {
+            if (s == 4 || s == 2) {
+                const size_t minimum = s == 2 ? 38 : 85;
                 // Choose sites with enough connected, open ground for the starting population.
                 vector<int> sites{p};
                 QSet<int> seen{p};
-                for (size_t u = 0; u < sites.size() && sites.size() < 85; ++u)
+                for (size_t u = 0; u < sites.size() && sites.size() < minimum; ++u)
                     for (int d : {1, -1, n, -n}) {
                         int q = sites[u] + d;
                         if (q >= 0 && q < n * n && dist(q, sites[u]) == 1 && dist(q, p) <= 6 &&
@@ -248,9 +249,10 @@ void World::scenario(int s) {
                             seen.insert(q);
                         }
                     }
-                if (sites.size() < 85)
+                if (sites.size() < minimum)
                     continue;
             }
+            int dock = -1;
             if (s == 2) {
                 bool coast = false;
                 for (int x = -5; x <= 5; x++)
@@ -261,6 +263,38 @@ void World::scenario(int s) {
                     }
                 if (!coast)
                     continue;
+                // Island towns need real access to a waterfront and room for the first households.
+                if (towns.size() == 1 && !path(p, towns.front().pos).empty())
+                    continue;
+                int landing = -1;
+                for (int d = 1; d <= 8 && landing < 0; d++)
+                    for (int dx = -d; dx <= d && landing < 0; dx++)
+                        for (int dy = -d; dy <= d; dy++) {
+                            int q = offset(p, dx, dy);
+                            if (q < 0 || !map[q].walk() || dist(p, q) != d || entrance(q) < 0)
+                                continue;
+                            for (int delta : {1, -1, n, -n}) {
+                                int water = q + delta;
+                                if (water >= 0 && water < n * n && dist(water, q) == 1 &&
+                                    map[water].water() && !street(p, q, false).empty()) {
+                                    landing = q;
+                                    break;
+                                }
+                            }
+                            if (landing >= 0)
+                                break;
+                        }
+                if (landing < 0)
+                    continue;
+                if (towns.size() == 1) {
+                    int first = -1;
+                    for (auto &b : towns.front().houses)
+                        if (b.kind == Port)
+                            first = b.pos;
+                    if (first < 0 || path(first, landing, true, 100000).empty())
+                        continue;
+                }
+                dock = landing;
             }
             if (s == 6) {
                 for (int x = -17; x <= 17; x++)
@@ -274,12 +308,24 @@ void World::scenario(int s) {
                     }
                 animal(p, 10);
             }
+            // Reserve the quay while settlers choose their arrival cells.
+            if (dock >= 0) {
+                if (traffic.empty())
+                    beginTraffic();
+                traffic[dock] = 2;
+            }
             found(p, i % 4, s == 4 ? 95 : s == 2 ? 38 : 9);
+            if (dock >= 0)
+                traffic[dock] = 0;
             if (s == 4 || s == 2) {
                 auto &t = towns.back();
                 t.tech = s == 2 ? 79 : 1023;
                 t.stock.fill(500);
                 t.labor = 3000;
+                if (dock >= 0) {
+                    t.plan = Port;
+                    t.site = dock;
+                }
                 for (int z = 0; z < (s == 4 ? 43 : 16); z++)
                     build(towns.size() - 1);
             }

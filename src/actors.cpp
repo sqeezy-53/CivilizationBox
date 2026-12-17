@@ -86,14 +86,29 @@ void Game::actors() {
             double size = max(5., z * (2.08 + .14 * h.level));
             if (!visible(b, size))
                 continue;
-            queue.push_back({b + QPointF(0, z * .43), nullptr,
-                             &art.facade(t.race, h.kind, h.pos + t.custom, h.level + (t.epoch() >= 4)), size,
-                             h.kind});
+            queue.push_back(
+                {b + QPointF(0, z * .43), nullptr,
+                 &art.facade(t.race, h.kind, h.pos + t.custom, h.level + (h.kind != House && t.epoch() >= 4)),
+                 size, h.kind});
         }
         if (t.site >= 0 && z > 6) {
             auto b = screen(t.site);
             g->fillRect(QRectF(b.x() - z, b.y() - .2 * z, z * 2, z * .4), Color(87, 58, 50, 154));
-            g->fillRect(QRectF(b.x() - z, b.y() - .2 * z, z * min(2., t.labor / 10.), z * .15), gold());
+            if (t.plan == House) {
+                for (int j : {-1, 1}) {
+                    g->fillRect(QRectF(b.x() + j * z * .74, b.y() - (.38 + .48 * t.frame) * z, z * .12,
+                                       z * (.5 + .48 * t.frame)),
+                                rgb(0x875137));
+                }
+                for (int k = 0; k < t.frame * 4; k++)
+                    g->fillRect(QRectF(b.x() - z * .74, b.y() - k * z * .13, z * 1.6, z * .105),
+                                rgb(k % 2 ? 0xc5854f : 0xe7ac6e));
+                if (t.frame == 2) {
+                    g->setPen(QPen(rgb(0x6f4535), z * .12));
+                    for (int j : {-1, 1})
+                        g->drawLine(b + QPointF(j * z, -z), b + QPointF(0, -1.7 * z));
+                }
+            }
         }
     }
     if (animalLeft.size() > 20000)
@@ -117,6 +132,7 @@ void Game::actors() {
             queue.push_back({t, nullptr, animalLeft.value(b.id) ? &mirrored : &im,
                              z * (b.type == 0 || b.type == 7 ? .72 : .94), -1});
         }
+    QSet<int> active;
     if (z > 2)
         for (auto &a : w.people) {
             if (a.inside)
@@ -126,6 +142,8 @@ void Game::actors() {
             auto p = residentPoint(a);
             if (!visible(p, 2 * z))
                 continue;
+            if (z >= 30 && a.act == Working && a.pos == a.prev && a.taskEnd > w.day && a.goal >= 0)
+                active.insert(a.pos);
             double scale = a.job == Child ? .56 : .78;
             queue.push_back({p, &a, nullptr, max(5., z * scale), -1});
         }
@@ -145,9 +163,16 @@ void Game::actors() {
             // Dim a roof while a followed resident is walking behind it.
             auto *a = w.person(highlight);
             bool behind = false;
-            if (a) {
+            if (a && !a->inside) {
                 QPointF d = b - residentPoint(*a);
                 behind = d.y() >= 0 && d.y() < s && abs(d.x()) < s * .48;
+            }
+            if (!active.empty() && i.category != Farm && i.category != Garden) {
+                int site = under(b - QPointF(0, .43 * z));
+                if (site >= 0 &&
+                    (active.contains(w.offset(site, 0, -1)) || active.contains(w.offset(site, -1, 0)) ||
+                     active.contains(w.offset(site, 1, 0))))
+                    behind = true;
             }
             if (behind)
                 g->setOpacity(.42);
@@ -189,17 +214,17 @@ void Game::actors() {
             face = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2;
             facing.insert(a.id, face);
         }
+        if (!moving && a.act == Working && a.goal >= 0 && a.taskEnd > w.day && w.dist(a.pos, a.goal) == 1) {
+            int x = a.goal % w.n - a.pos % w.n, y = a.goal / w.n - a.pos / w.n;
+            face = x > 0 ? 1 : x < 0 ? 3 : y > 0 ? 0 : 2;
+            facing.insert(a.id, face);
+        }
         double phase = manual ? (clock - controlTime) / .11 : (w.day + clamp(acc, 0., 1.)) * .65;
         int pose = moving ? 1 + (int(phase * 8) + a.id) % 8 : 0;
         if (z > 8) {
             g->setPen(Qt::NoPen);
             g->setBrush(Color(31, 28, 45, 75));
             g->drawEllipse(b, s * .31, s * .105);
-            if (a.id == highlight) {
-                g->setPen(QPen(gold(), 2));
-                g->setBrush(Color(255, 215, 100, 45));
-                g->drawEllipse(b, s * .49, s * .22);
-            }
         }
         if (z > 9)
             stamp(art.character(a, face, pose), b, s, .91);
@@ -207,27 +232,75 @@ void Game::actors() {
             stamp(art.folk[a.race][pose % 2], b, s, .89);
         if (z > 22 && !moving && a.id != w.controlled) {
 
-            if (a.act == Working && a.taskEnd > w.day) {
+            if (a.town >= 0 && a.act == Working && a.goal >= 0 && a.taskEnd > w.day &&
+                w.dist(a.pos, a.goal) <= 1 && (a.job != Builder || a.goal == w.towns[a.town].site) &&
+                (a.job != Fisher || w.map[a.goal].road == 3) && (a.job != Logger || w.map[a.goal].tree()) &&
+                (a.job != Miner || w.map[a.goal].qty || w.map[a.goal].h > 53)) {
+                g->save();
+                if ((face == 3) != (w.map[a.goal].road == 3 && (face == 1 || face == 3))) {
+                    g->translate(2 * b.x(), 0);
+                    g->scale(-1, 1);
+                }
                 double t = sin((w.day + fmod(acc, 1.)) * 3 + a.id);
                 g->setPen(QPen(rgb(0x5d422e), max(1., z * .045)));
                 auto hand = b + QPointF(s * .23, -s * .4);
                 auto tip = hand + QPointF(s * .31, s * (.22 * t - .19));
-                g->drawLine(hand, tip);
-                if (a.job == Fisher) {
-                    g->setPen(QPen(muted(), 1));
-                    g->drawLine(tip, b + QPointF(s * .88, 0));
-                } else if (a.job == Trader || a.job == Maker) {
+                if (a.job == Fisher || a.job == Miner || a.job == Builder || a.job == Farmer ||
+                    a.job == Logger || a.job == Maker) {
+                    tip = hand + QPointF(s * (.43 + .06 * t), s * (.37 * t - .22));
+                    g->setPen(QPen(rgb(0x392738), max(2., s * .105)));
+                    g->drawLine(hand, tip);
+                    g->setPen(QPen(rgb(0xd99b58), max(1., s * .055)));
+                    g->drawLine(hand, tip);
+                }
+                if (a.job == Scholar || a.job == Doctor) {
+                    double x = hand.x() + s * .02, y = hand.y() + s * t * .09;
+                    g->fillRect(QRectF(x, y, s * .36, s * .28), rgb(a.job == Scholar ? 0x704139 : 0xe2e1cd));
+                    if (a.job == Scholar) {
+                        g->fillRect(QRectF(x, y, s * .33, s * .21), rgb(0xffedb5));
+                        g->fillRect(QRectF(x + s * (.15 + .04 * t), y, s * .04, s * .22), rgb(0x866652));
+                    } else {
+                        g->fillRect(QRectF(x + s * .15, y + s * .04, s * .06, s * .2), rgb(0xc73542));
+                        g->fillRect(QRectF(x + s * .08, y + s * .11, s * .2, s * .06), rgb(0xc73542));
+                    }
+                } else if (a.job == Fisher) {
+                    QPointF end = hand + QPointF(.9 * s, -s * (.54 + .08 * t));
+                    g->drawLine(hand, end);
+                    g->setPen(QPen(rgb(0xc9d9c7), 1));
+                    g->drawLine(end, b + QPointF(s * 1.18, 0));
+                } else if (a.job == Maker) {
+                    g->fillRect(QRectF(tip.x() - .12 * s, tip.y(), s * .26, s * .13), rgb(0x8094ac));
+                    g->fillRect(QRectF(b.x() + s * .36, b.y() - s * .19, s * .37, s * .12), rgb(0x46445d));
+                    if (t > .75)
+                        g->fillRect(QRectF(tip.x() + s * .16, tip.y() - .1 * s, .06 * s, .06 * s), gold());
+                } else if (a.job == Trader) {
                     g->fillRect(QRectF(tip.x() - s * .12, tip.y(), s * .24, s * .18), rgb(0xb77345));
                     g->fillRect(QRectF(tip.x(), tip.y(), s * .04, s * .18), gold());
                 } else if (a.job == Farmer) {
+                    g->fillRect(QRectF(tip.x() - .12 * s, tip.y(), .29 * s, .055 * s), rgb(0x3c2b32));
                     for (int i = 0; i < 3; i++)
-                        g->fillRect(QRectF(tip.x() + i * s * .06, tip.y(), s * .035, s * .14), gold());
+                        g->fillRect(QRectF(tip.x() + (i - 1) * s * .095, tip.y(), s * .035, s * .14), gold());
                 } else if (a.job == Logger || a.job == Miner || a.job == Builder) {
                     g->fillRect(QRectF(tip.x() - s * .12, tip.y(), s * .24, s * (a.job == Miner ? .05 : .1)),
                                 muted());
-                    if (a.job == Logger)
-                        g->fillRect(QRectF(tip.x(), tip.y(), s * .15, s * .16), rgb(0xe4eced));
+                    if (a.job == Logger) {
+                        g->fillRect(QRectF(tip.x(), tip.y() - .05 * s, s * .19, s * .25), rgb(0xe4eced));
+                        g->fillRect(QRectF(tip.x() + .14 * s, tip.y() - .06 * s, s * .06, s * .29),
+                                    rgb(0x637b8e));
+                    } else if (a.job == Miner) {
+                        for (int j : {-1, 1})
+                            for (int k = 0; k < 4; k++)
+                                g->fillRect(QRectF(tip.x() + j * k * .065 * s, tip.y() + k * k * .012 * s,
+                                                   .085 * s, .07 * s),
+                                            rgb(0xc4def1));
+                    } else {
+                        g->fillRect(QRectF(tip.x() - .17 * s, tip.y() - .05 * s, s * .34, s * .18),
+                                    rgb(0x474259));
+                        g->fillRect(QRectF(tip.x() - .16 * s, tip.y() - .04 * s, s * .32, s * .07),
+                                    rgb(0xcecad1));
+                    }
                 }
+                g->restore();
             }
         }
         if (z > 16 && a.amount) {
@@ -240,30 +313,10 @@ void Game::actors() {
                                                : 0xf0b14b));
             g->fillRect(QRectF(loc.x() - s * .1, loc.y() + s * .02, s * .2, s * .045), gold());
         }
-        if (opt.activities && z >= 24 && a.id != w.controlled) {
-            QRectF badge(b.x() - 7, b.y() - s * 1.05 - 13, 14, 14);
-            box(badge, rgb(0x102336), 4, a.act == Resting ? gold() : mint());
-            if (a.commute && a.act != Resting)
-                icon(badge.adjusted(2, 2, -2, -2), art.house[a.race][House]);
-            else if (a.act == Working && !moving && a.taskEnd > w.day) {
-                int type = array<int, 13>{Farm,   Mill,    Mine,     House,  Port,   Workshop, Market,
-                                          Garden, Library, Hospital, Palace, Palace, School}[a.job];
-                icon(badge.adjusted(1, 1, -1, -1), art.house[a.race][type]);
-            } else
-                text(badge, word("›|●|!|…|▣|★|?|+", "›|●|!|…|▣|★|?|+", a.act), 11, gold());
-        }
         if (opt.fx && moving && z > 18 && w.map[a.pos].road == 1) {
             double f = fmod(phase * 2, 1.);
             g->fillRect(QRectF(b.x() - dx * z * .32, b.y() - z * .18 * f, z * .1, z * .1),
                         Color(255, 221, 162, int(125 * (1 - f))));
-        }
-        if (a.id == highlight) {
-            if (a.goal >= 0 && a.goal != a.pos && z >= 14 && !w.controlled) {
-                auto dest = screen(a.goal);
-                g->setBrush(Qt::NoBrush);
-                g->setPen(QPen(mint(), 1.7, Qt::DashLine));
-                g->drawEllipse(dest, z * .35, z * .35);
-            }
         }
         if (profiling)
             costs[3] += jobTime.nsecsElapsed();
@@ -289,12 +342,5 @@ void Game::actors() {
         g->setPen(QPen(gold(), 2));
         g->drawEllipse(end, ring, ring);
         g->restore();
-    }
-    if (auto *a = w.person(highlight); a && z > 2) {
-        auto at = residentPoint(*a);
-        double y = at.y() - max(11., z * (a->job == Child ? 1.05 : 1.3));
-        g->setPen(QPen(rgb(0x342335), 1.5));
-        g->setBrush(gold());
-        g->drawPolygon(QPolygonF{{at.x() - 6, y}, {at.x() + 6, y}, {at.x(), y + 7}});
     }
 }

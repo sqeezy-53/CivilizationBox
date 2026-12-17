@@ -84,6 +84,89 @@ void building(QImage &im, int r, int k, int variant = 0) {
         wall = rgb(wall).darker(120).rgb();
     }
     p.fillRect(2, 26, 25, 5, Color(30, 26, 43, 94));
+    if (k == House) {
+        int tier = variant / 8, design = variant % 8;
+        bool stone = tier == 2 || (tier == 1 && design >= 4) || r == 2;
+        int left = tier == 0 ? 4 + (design & 1) : 2, right = 27 - left;
+        int y = tier == 2 ? 12 : tier == 1 ? 16 : 18 + (design % 3);
+        int beam = stone ? 0x656071 : 0x603429;
+        int plaster = stone ? (r == 2 ? 0xa9a2a3 : 0xd9c7ab) : wall;
+        int width = right - left + 1;
+        p.box(left - 1, y, width + 2, 30 - y, ink);
+        p.box(left, y, width, 29 - y, plaster);
+        p.box(right - 4, y, 5, 29 - y, stone ? 0x998e89 : side);
+        for (int row = y + 2; row < 28; row += 3) {
+            if (stone) {
+                for (int x = left + ((row % 2) * 2); x < right - 2; x += 5)
+                    p.box(x, row, 3, 1, 0xb29f95);
+            } else
+                p.box(left, row, width, 1, side);
+        }
+        for (int x : {left, right - 1})
+            p.box(x, y, 2, 29 - y, beam);
+        int door = design % 3 == 0 ? left + 3 : design % 3 == 1 ? right - 7 : 11;
+        p.box(door, 22, 6, 8, ink);
+        p.box(door + 1, 23, 4, 6, 0x87432d);
+        p.box(door + 1, 23, 1, 6, 0xc17b45);
+        p.dot(door + 4, 26, 0xffd86d);
+        p.box(door - 1, 29, 8, 1, 0xc4ad8e);
+        auto window = [&](int x, int top) {
+            p.box(x - 1, top - 1, 5, 6, beam);
+            p.box(x, top, 3, 4, ink);
+            p.box(x, top, 3, 3, 0xffbc62);
+            p.dot(x, top, light);
+            p.box(x + 1, top, 1, 3, side);
+            p.box(x - 1, top + 4, 5, 1, 0x53333a);
+        };
+        for (int x : {left + 3, right - 5})
+            if (x + 3 < door || x > door + 6)
+                window(x, 23);
+        if (tier == 2) {
+            p.box(left - 1, 20, width + 2, 2, beam);
+            for (int x : {5, 12, 19})
+                window(x, 15);
+            if (design & 2) {
+                p.box(1, 19, 25, 1, ink);
+                for (int x = 3; x < 25; x += 3)
+                    p.box(x, 17, 1, 3, beam);
+            }
+        }
+        int chimney = design & 1 ? 5 : 19;
+        p.box(chimney, y - 9, 4, 9, ink);
+        p.box(chimney + 1, y - 8, 2, 7, 0xb36a4a);
+        p.box(chimney - 1, y - 9, 6, 2, 0xe29c66);
+        int ridge = design % 4 == 0 ? 3 : design % 4 == 1 ? 9 : design % 4 == 2 ? 14 : 6;
+        int high = max(1, y - (r == 2 ? 6 : 8 + int(design % 3)));
+        int peak = design & 1 ? 11 : 15;
+        for (int row = high; row <= y; row++) {
+            int l = (peak - ridge / 2) * (y - row) / (y - high) + (left - 2) * (row - high) / (y - high);
+            int rr = peak + ridge / 2 + (right + 2 - peak - ridge / 2) * (row - high) / (y - high);
+            p.box(l, row, rr - l + 1, 1, ink);
+            p.box(l + 1, row, rr - l - 1, 1, roof);
+            p.box(l + 1, row, max(1, (rr - l) / 3), 1, sun);
+            if ((row - high) % 3 == 2)
+                p.box(l + 3, row, max(1, rr - l - 4), 1, rgb(roof).darker(125).rgb());
+        }
+        p.box(left - 2, y + 1, width + 4, 1, ink);
+        if (design >= 4) {
+            int x = design & 1 ? 17 : 9;
+            p.poly(ink, {{x - 5, y + 1}, {x, y - 6}, {x + 5, y + 1}});
+            p.poly(plaster, {{x - 3, y}, {x, y - 4}, {x + 3, y}});
+            p.box(x - 1, y - 2, 3, 3, ink);
+            p.dot(x, y - 1, light);
+        }
+        if (design % 2 == 0) {
+            int x = door > 11 ? left : right - 5;
+            p.box(x, 28, 6, 2, 0x774331);
+            p.box(x, 27, 6, 1, 0x58823c);
+            p.dot(x + 1, 26, 0xff9473);
+            p.dot(x + 4, 26, light);
+        } else {
+            p.box(door - 1, 21, 8, 1, beam);
+            p.box(door - 1, 20, 8, 1, sun);
+        }
+        return;
+    }
     if (k == Farm || k == Garden) {
         p.box(1, 15, 26, 14, 0x794736);
         for (int y = 15; y < 29; y += 3)
@@ -162,8 +245,6 @@ void building(QImage &im, int r, int k, int variant = 0) {
         sun = 0xb584b3;
     }
     int h = k == Library || k == School ? 16 : k == Store ? 8 : 10 + variant / 4;
-    if (variant >= 16 && k == House)
-        h = 17;
     int y = 28 - h;
     p.box(3, y, 22, h + 2, ink);
     p.box(4, y, 20, h, side);
@@ -177,17 +258,7 @@ void building(QImage &im, int r, int k, int variant = 0) {
         p.box(x, 21, 2, 3, 0xffc15c);
         p.dot(x, 21, light);
     }
-    if (variant >= 16 && k == House) {
-        p.box(3, 18, 22, 2, ink);
-        p.box(4, 18, 20, 1, side);
-        for (int x : {5, 11, 17}) {
-            p.box(x, 13, 5, 5, ink);
-            p.box(x + 1, 14, 3, 3, light);
-            p.box(x + 2, 14, 1, 3, side);
-        }
-        p.box(5, 29, 18, 2, 0x939198);
-    }
-    if (k == Workshop || k == House || k == Mill) {
+    if (k == Workshop || k == Mill) {
         p.box(19, y - 9, 4, 9, ink);
         p.box(20, y - 8, 3, 8, 0x91634e);
         p.box(18, y - 10, 6, 2, 0xd39166);
