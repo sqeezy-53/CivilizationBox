@@ -1,0 +1,14 @@
+01-two.cbox
+migrated day 6 people 66
+02-partial.cbox
+migrated day 636 people 380
+03-absorption.cbox
+migrated day 600 people 366
+04-independence.cbox
+migrated day 3000 people 1113
+05-treaty.cbox
+migrated day 618 people 371
+06-before.cbox
+migrated day 479 people 327
+07-active.cbox
+migrated day 552 people 357
