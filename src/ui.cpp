@@ -369,7 +369,7 @@ void Game::tools() {
                 }
                 tab = k;
             },
-            tab == k, "", slot > 92 ? 16 : 13);
+            tab == k, "", slot > 92 ? 16 : 14);
         if (tab == k)
             g->fillRect(QRectF(x + k * slot + 8, y + 43, slot - 20, 3), mint());
     }
@@ -467,10 +467,15 @@ void Game::tools() {
         }
         bool hot = r.contains(mouse);
         box(r,
-            i == tool ? rgb(0x23554f)
+            i == tool ? rgb(0x155c5b)
             : hot     ? rgb(0x3e5164)
                       : rgb(0x1d2d42),
             7, i == tool ? mint() : Color(68, 110, 121, 90));
+        if (i == tool) {
+            g->fillRect(r.adjusted(7, 2, -7, 5 - r.height()), mint());
+            for (int j = 0; j < 3; j++)
+                g->fillRect(QRectF(r.left() + 6 + j * 2, r.top() + 10 + 2 * j, 2, 10 - 4 * j), gold());
+        }
         QRectF ic(r.center().x() - 15, y + 60, 30, 30);
         if (tab == 9)
             ic.translate(0, 10);
@@ -629,7 +634,51 @@ void Game::tools() {
             g->restore();
         } else if (i >= 75)
             icon(ic, art.gem);
-        else if (i == Land || i == Water || i == Deep || i >= 60) {
+        else if (i == Rain || i == Cloud || i == Blizzard || i == Heat || i == Chill || i == Soil) {
+            auto px = [&](int x, int y, int w, int h, int c) {
+                g->fillRect(QRectF(ic.left() + 2 * x, ic.top() + 2 * y, 2 * w, 2 * h), rgb(c));
+            };
+            if (i == Soil) {
+                px(2, 10, 11, 3, 0xba7446);
+                px(4, 9, 7, 2, 0xecac62);
+                px(7, 4, 1, 6, 0xc0e875);
+                px(3, 3, 4, 3, 0x7dc562);
+                px(2, 2, 3, 2, 0xc1eb82);
+                px(8, 5, 4, 2, 0x46aa76);
+                px(10, 3, 3, 3, 0x7cdf93);
+            } else if (i == Heat || i == Chill) {
+                for (int j = 0; j < 8; j++) {
+                    double a = j * .785398;
+                    px(6 + qRound(6 * cos(a)), 6 + qRound(6 * sin(a)), 2, 2, i == Heat ? 0xffc448 : 0xa8edff);
+                }
+                if (i == Heat) {
+                    px(3, 5, 8, 4, 0xff8546);
+                    px(5, 3, 4, 8, 0xffbd3d);
+                    px(4, 4, 6, 5, 0xffd24b);
+                    px(5, 4, 3, 2, 0xfff3a5);
+                } else
+                    for (int j = -4; j <= 4; j++) {
+                        px(6 + j, 6 + j, 2, 2, 0x92eaff);
+                        px(6 + j, 6 - j, 2, 2, 0x92eaff);
+                        px(6 + j, 6, 2, 2, 0xffffff);
+                        px(6, 6 + j, 2, 2, 0xffffff);
+                    }
+            } else {
+                px(1, 6, 13, 3, 0x6199c2);
+                px(2, 5, 10, 3, 0xbde0ee);
+                px(5, 2, 6, 5, 0xdaf6ff);
+                px(6, 2, 3, 2, 0xffffff);
+                px(10, 4, 3, 3, 0xbde0ee);
+                if (i != Cloud)
+                    for (int x : {3, 7, 11}) {
+                        px(x, 10, 1, 3, i == Rain ? 0x53cafa : 0xffffff);
+                        if (i == Blizzard)
+                            px(x - 1, 11, 3, 1, 0xddfaff);
+                        else
+                            px(x - 1, 12, 1, 2, 0x5599d5);
+                    }
+            }
+        } else if (i == Land || i == Water || i == Deep || i >= 60) {
             Color c = i == Land || i == 65    ? rgb(0x93bd5a)
                       : i == Water || i == 61 ? rgb(0x42c7c6)
                       : i == Deep || i == 60  ? rgb(0x24639a)
@@ -646,6 +695,16 @@ void Game::tools() {
             g->drawPolygon(QPolygon{{1, 10}, {15, 17}, {15, 27}, {1, 20}});
             g->setBrush(c);
             g->drawPolygon(QPolygon{{1, 10}, {15, 3}, {29, 10}, {15, 17}});
+            if (i == Land) {
+                g->fillRect(QRect(7, 6, 2, 5), rgb(0x589041));
+                g->fillRect(QRect(9, 4, 2, 6), rgb(0xbde970));
+                g->fillRect(QRect(19, 8, 3, 3), rgb(0xffdd85));
+                g->fillRect(QRect(16, 18, 8, 2), rgb(0x664535));
+            } else if (i == Water || i == Deep) {
+                for (int x : {5, 13, 21})
+                    g->fillRect(QRect(x, 8, 4, 2), rgb(0xa6f5f5));
+                g->fillRect(QRect(17, 17, 2, 6), rgb(0x53b0c6));
+            }
             g->fillRect(QRect(8, 9, 7, 2), c.lighter(135));
             g->fillRect(QRect(16, 12, 4, 1), c.lighter(145));
             g->restore();

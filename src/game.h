@@ -89,7 +89,7 @@ struct Game : QWidget {
     Audio audio;
     SettingsData opt;
     Config cfg;
-    QImage borders, terrain, thumb, scenarioPic[13];
+    QImage borders, terrain, groundDetail, thumb, scenarioPic[13];
     QSettings prefs;
     QString folder, toast, query, search, slotName;
     double hoverStart = 0, toastUntil = 0, clock = 0, acc = 0, zoom = 8, target = 8, cx = 0, cy = 0, ui = 1,

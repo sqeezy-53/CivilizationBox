@@ -23,7 +23,9 @@ const QImage &Art::character(const Person &a, int facing, int pose) {
                           : array<int, 5>{0xf5a26c, 0xac6749, 0xffbd78, 0xd78255, 0xeeae7a}[variation]);
     Color shirt = rgb(array<int, 13>{0x5da855, 0xb24937, 0x586884, 0x3278ab, 0x3e9bb8, 0xb86637, 0x9c5089,
                                      0x398277, 0x8056a3, 0xe4ded3, 0x526088, 0xd64b49, 0x5a9ec5}[a.job]);
-    shirt = blend(shirt, flag(a.race), .12);
+    shirt = blend(shirt, flag(a.race), .09);
+    shirt =
+        blend(shirt, rgb(array<int, 5>{0xf4ae50, 0x423e79, 0x95e3bd, 0x9c3556, 0x526d83}[variation]), .25);
     auto box = [&](int x, int y, int w, int h, Color c) {
         for (int j = max(y, 0); j < min(y + h, im.height()); j++) {
             auto *row = reinterpret_cast<QRgb *>(im.scanLine(j));
@@ -63,6 +65,20 @@ const QImage &Art::character(const Person &a, int facing, int pose) {
         box(ax, ay, 4, 6, edge);
         box(ax + 1, ay, 2, 3, shirt);
         box(ax + 1, ay + 3, 2, 2, skin);
+    }
+    if (!back && !side) {
+        if (a.job == Builder || a.job == Maker || a.job == Farmer) {
+            Color apron = rgb(a.job == Maker ? 0x694036 : a.job == Builder ? 0x875338 : 0x476976);
+            for (int x : {8, 13})
+                box(x, y + 1, 1, 4, apron);
+            box(8, y + 4, 6, 4, apron);
+            box(9, y + 4, 4, 1, apron.lighter(145));
+            box(10, y + 6, 3, 1, gold);
+        } else if (a.job == Logger || a.job == Scout || a.job == Trader) {
+            Color scarf = rgb(a.job == Trader ? 0xffba57 : a.job == Scout ? 0x8bc578 : 0xff7850);
+            box(6, y + 2, 10, 1, scarf);
+            box(8, y + 3, 2, 2, scarf.darker(125));
+        }
     }
     if (a.job == Doctor && !back) {
         box(10, y + 1, 1, 4, rgb(0xd63732));
@@ -143,6 +159,18 @@ const QImage &Art::character(const Person &a, int facing, int pose) {
         box(12, y + 4, 6, 5, edge);
         box(13, y + 5, 4, 3, rgb(a.job == Doctor ? 0xffefe0 : a.job == Scholar ? 0x764a8b : 0xc88142));
         box(14, y + 5, 2, 1, gold);
+    }
+    if (a.job == Doctor) {
+        box(6, top, 10, 3, rgb(0xffebd0));
+        box(10, top, 1, 3, rgb(0xcf433a));
+        box(9, top + 1, 3, 1, rgb(0xcf433a));
+    } else if (a.job == Trader) {
+        box(6, top - 1, 9, 3, rgb(0x753564));
+        box(6, top + 1, 10, 1, gold);
+        box(14, top - 2, 2, 3, rgb(0x6be1cf));
+    } else if (a.job == Fisher) {
+        box(5, top, 2, 3, rgb(0xeb684b));
+        box(4, top - 2, 1, 3, gold);
     }
     if (a.job == Logger) {
         box(6, top + 1, 10, 2, rgb(0xcf5240));

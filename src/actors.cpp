@@ -31,6 +31,9 @@ void Game::actors() {
         const QImage *sprite;
         double size;
         int category;
+        int chimney = 0;
+        int chimneyY = 0;
+        int seed = 0;
     };
     vector<Item> queue;
     queue.reserve(512);
@@ -51,9 +54,11 @@ void Game::actors() {
                         if (q >= 0 && w.map[q].road == 3)
                             beside = true;
                     }
-                queue.push_back(
-                    {pt, nullptr, &art.plants[u.plant],
-                     (beside ? .61 : 1.) * z * (1.55 * (u.age < 14 ? .64 : 1.) * .81 + h % 31 * .017), -3});
+                if (beside)
+                    pt = screen(p);
+                double size =
+                    (beside ? .40 : 1.) * z * (1.55 * (u.age < 14 ? .64 : 1.) * .81 + h % 31 * .017);
+                queue.push_back({pt, nullptr, &art.canopy[u.plant - 3][(h >> 9) % 4], size, -3});
             }
     }
 
@@ -81,15 +86,64 @@ void Game::actors() {
             }
             g->fillRect(QRectF(pt.x() + z * .37, pt.y() - 1.85 * z, z * .26, z * .26), rgb(0xfff0c2));
         }
+        bool developed = t.epoch() >= 3 || t.count > 80;
         for (auto &h : t.houses) {
             auto b = screen(h.pos);
             double size = max(5., z * (2.08 + .14 * h.level));
             if (!visible(b, size))
                 continue;
+            if (z > 21 && h.kind == House && hash32(h.pos) % 3 == 0) {
+                int dx = (hash32(h.pos) & 4) ? 1 : -1;
+                int q = w.offset(h.pos, dx, 1);
+                // Keep the entire ornament on a vacant patch outside the facade.
+                if (q >= 0 && w.map[q].walk() && !w.map[q].plant && !w.map[q].road && !w.map[q].qty &&
+                    t.site != q) {
+                    bool clear = true;
+                    for (int j = 0; j <= 2; j++)
+                        for (int k = -1; k <= 1; k++) {
+                            int r = w.offset(q, k, j);
+                            if (r >= 0 && (w.map[r].road == 3 || w.map[r].tree()))
+                                clear = false;
+                        }
+                    if (clear) {
+                        QPointF base = screen(q);
+                        auto part = [&](int x, int y, int width, int height, int c) {
+                            g->fillRect(QRectF(base.x() + x * z / 16, base.y() + y * z / 16, width * z / 16,
+                                               height * z / 16),
+                                        rgb(c));
+                        };
+                        if (developed) {
+                            part(-1, -5, 2, 11, 0x44333b);
+                            part(-3, -6, 6, 6, 0x35283b);
+                            part(-2, -5, 4, 4, 0xffbb4a);
+                            part(-1, -5, 2, 3, 0xfff0a2);
+                            part(-2, -7, 4, 1, 0x876050);
+                            if (opt.lights && cos((w.day + acc) * 6.28318530718 / Year) < 0)
+                                stamp(art.halo, base - QPointF(0, .2 * z), 1.2 * z, .5);
+                        } else {
+                            part(-6, 0, 12, 3, 0x82533b);
+                            for (int x : {-6, -1, 4}) {
+                                part(x, -3, 2, 9, 0x623f35);
+                                part(x, -3, 2, 2, 0xffd388);
+                            }
+                            part(-4, 3, 8, 2, 0x518145);
+                            part(1, 2, 2, 2, 0xff9073);
+                        }
+                    }
+                }
+            }
             queue.push_back(
                 {b + QPointF(0, z * .43), nullptr,
                  &art.facade(t.race, h.kind, h.pos + t.custom, h.level + (h.kind != House && t.epoch() >= 4)),
                  size, h.kind});
+            if (h.kind == House || h.kind == Workshop) {
+                auto &entry = queue.back();
+                int design = hash32(h.pos + t.custom) % 8;
+                int eave = h.level >= 3 ? 12 : h.level == 2 ? 16 : 18 + design % 3;
+                entry.chimney = h.kind == Workshop ? 21 : design & 1 ? 7 : 21;
+                entry.chimneyY = h.kind == Workshop ? 8 : eave - 9;
+                entry.seed = h.pos;
+            }
         }
         if (t.site >= 0 && z > 6) {
             auto b = screen(t.site);
@@ -121,7 +175,11 @@ void Game::actors() {
             double f = clamp(acc, 0., 1.);
             if (w.dist(b.pos, b.prev) == 1)
                 t = t * f + screen(b.prev) * (1 - f);
-            int pose = b.pos == b.prev ? 0 : int((w.day + f) * 2 + b.id) % 2;
+            double stride = (w.day + f) * 3.14159265 + b.id;
+            bool walking = w.dist(b.pos, b.prev) == 1;
+            int pose = walking && sin(stride) > 0;
+            if (walking)
+                t.ry() -= z * .047 * abs(sin(stride));
             int dx = b.pos % w.n - b.prev % w.n;
             if (dx)
                 animalLeft[b.id] = dx < 0;
@@ -130,7 +188,10 @@ void Game::actors() {
             if (mirrored.isNull())
                 mirrored = im.flipped(Qt::Horizontal);
             queue.push_back({t, nullptr, animalLeft.value(b.id) ? &mirrored : &im,
-                             z * (b.type == 0 || b.type == 7 ? .72 : .94), -1});
+                             z * (b.type == 0 || b.type == 7 ? .55
+                                  : b.type == 6              ? 1.04
+                                                             : .84),
+                             -1});
         }
     QSet<int> active;
     if (z > 2)
@@ -144,7 +205,7 @@ void Game::actors() {
                 continue;
             if (z >= 30 && a.act == Working && a.pos == a.prev && a.taskEnd > w.day && a.goal >= 0)
                 active.insert(a.pos);
-            double scale = a.job == Child ? .56 : .78;
+            double scale = a.job == Child ? .51 : .71;
             queue.push_back({p, &a, nullptr, max(5., z * scale), -1});
         }
     std::stable_sort(queue.begin(), queue.end(), [](auto &a, auto &b) { return a.pt.y() < b.pt.y(); });
@@ -195,10 +256,13 @@ void Game::actors() {
                 costs[2] += jobTime.nsecsElapsed();
             if (behind)
                 g->setOpacity(1.);
-            if (z > 10 && opt.fx && (i.category == House || i.category == Workshop)) {
-                double f = fmod(clock * .41 + b.x() * .013, 1.);
-                g->fillRect(QRectF(b.x() + z * (.58 + f * .4), b.y() - z * (1.68 + f), z * .19, z * .19),
-                            Color(240, 240, 217, int(104 - 98 * f)));
+            if (z > 14 && opt.fx && i.chimney && i.seed % 3 != 0) {
+                double f = fmod(clock * .41 + hash32(i.seed) % 100 * .01, 1.);
+                double unit = s / 28;
+                auto p = b + QPointF(unit * (i.chimney - 14), unit * (i.chimneyY - 32 * .93));
+                double width = unit * (1.5 + 2 * f);
+                g->fillRect(QRectF(p.x() + unit * (4 * f - 1), p.y() - z * .85 * f - width, width, width),
+                            Color(255, 244, 218, int(115 * (1 - f))));
             }
             continue;
         }
@@ -226,6 +290,12 @@ void Game::actors() {
             g->setBrush(Color(31, 28, 45, 75));
             g->drawEllipse(b, s * .31, s * .105);
         }
+        if (!moving && z > 12) {
+            if (a.act == Resting)
+                s *= .86 + .018 * sin((w.day + acc) * 1.5 + a.id);
+            else if (a.act == Working && a.taskEnd > w.day && a.goal >= 0)
+                b.ry() += s * .047 * sin((w.day + acc) * 3 + a.id);
+        }
         if (z > 9)
             stamp(art.character(a, face, pose), b, s, .91);
         else
@@ -241,7 +311,9 @@ void Game::actors() {
                     g->translate(2 * b.x(), 0);
                     g->scale(-1, 1);
                 }
-                double t = sin((w.day + fmod(acc, 1.)) * 3 + a.id);
+                double t = sin((w.day + acc) * 3 + a.id);
+                if (a.job == Builder || a.job == Miner)
+                    t = 1 - 2 * pow((1 - t) * .5, 2);
                 g->setPen(QPen(rgb(0x5d422e), max(1., z * .045)));
                 auto hand = b + QPointF(s * .23, -s * .4);
                 auto tip = hand + QPointF(s * .31, s * (.22 * t - .19));

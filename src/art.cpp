@@ -19,9 +19,11 @@ struct Pixel : QPainter {
     void dot(int x, int y, int c) { box(x, y, 1, 1, c); }
 };
 constexpr int ink = 0x202231, light = 0xffefb9;
-void tree(QImage &im, int k) {
+void tree(QImage &im, int k, int v = 0) {
     Pixel p(im, 18, 24);
-    p.fillRect(4, 21, 11, 2, Color(10, 30, 40, 90));
+    p.setBrush(Color(11, 38, 53, 78));
+    p.drawEllipse(2, 19, 16, 5);
+    p.fillRect(4, 21, 11, 2, Color(10, 30, 40, 65));
     if (k == 1 || k == 8 || k == 7 || k == 9) {
         for (int i = 0; i < 4; i++) {
             int x = 3 + i * 3, y = 18 - i % 3;
@@ -41,7 +43,12 @@ void tree(QImage &im, int k) {
             int y = 18 - i * 5, w = 8 - i * 2;
             p.poly(0x173f42, {{9, y - 10}, {9 - w, y}, {9, y + 2}, {10 + w, y}});
             p.poly(0x267054, {{9, y - 10}, {10 - w, y - 1}, {10, y}, {9 + w, y - 2}});
-            p.poly(0x66ac68, {{9, y - 10}, {11 - w, y - 2}, {8, y - 4}});
+            p.poly(v == 1 ? 0x87bf7b : 0x66ac68, {{9, y - 10}, {11 - w, y - 2}, {8, y - 4}});
+            for (int j = 0; j < w - 2; j += 3) {
+                int dx = (j + v) % 2 ? j : -j;
+                p.box(9 + dx, y - 3, 2, 2, 0x317959);
+                p.dot(8 + dx, y - 4, v == 2 ? 0xa4ce71 : 0x80b873);
+            }
         }
         return;
     }
@@ -59,7 +66,12 @@ void tree(QImage &im, int k) {
     p.oval(4, 3, 10, 13, 0x194840);
     for (int j = 0; j < 7; j++) {
         int x = array<int, 7>{4, 10, 8, 2, 8, 5, 4}[j], y = array<int, 7>{11, 9, 5, 7, 8, 3, 4}[j];
-        p.oval(x, y, 7, 6, j > 4 ? 0x76bd4b : j >= 2 ? 0x469849 : 0x287a49);
+        x += int(hash32(j + v * 11) % 3) - 1;
+        y -= v == 1 ? 2 : v == 2 ? -1 : 0;
+        int leaf = array<int, 4>{0x519c45, 0x368752, 0x79a73c, 0x41996b}[v];
+        p.oval(x, y, 7, 6, rgb(leaf).lighter(j > 4 ? 122 : j >= 2 ? 100 : 75).rgb());
+        p.box(x + 2, y, 2, 1, rgb(leaf).lighter(144).rgb());
+        p.dot(x + 5, y + 2, 0xb7d863);
         p.box(x + 1, y + 1, 3, 2, j >= 2 ? 0x88ca53 : 0x5da643);
         if (k == 6)
             p.box(x + 2, y + 2, 2, 2, 0xff7954);
@@ -83,7 +95,9 @@ void building(QImage &im, int r, int k, int variant = 0) {
         roof = rgb(roof).darker(155).rgb();
         wall = rgb(wall).darker(120).rgb();
     }
-    p.fillRect(2, 26, 25, 5, Color(30, 26, 43, 94));
+    p.setBrush(Color(29, 31, 49, 89));
+    p.drawEllipse(1, 25, 27, 7);
+    p.fillRect(4, 27, 20, 4, Color(25, 27, 42, 72));
     if (k == House) {
         int tier = variant / 8, design = variant % 8;
         bool stone = tier == 2 || (tier == 1 && design >= 4) || r == 2;
@@ -147,7 +161,55 @@ void building(QImage &im, int r, int k, int variant = 0) {
             if ((row - high) % 3 == 2)
                 p.box(l + 3, row, max(1, rr - l - 4), 1, rgb(roof).darker(125).rgb());
         }
+        // Broken highlights on overlapping rows of tiles.
+        for (int j = high + 1; j < y; ++j) {
+            int l = (peak - ridge / 2) * (y - j) / (y - high) + (left - 2) * (j - high) / (y - high);
+            int rr = peak + ridge / 2 + (right + 2 - peak - ridge / 2) * (j - high) / (y - high);
+            if ((j - high) % 3 == 1)
+                for (int x = l + 3 + j % 2; x < rr - 1; x += 4) {
+                    p.dot(x, j, rgb(roof).darker(125).rgb());
+                    p.box(x + 1, j, 2, 1, blend(rgb(roof), rgb(sun), .48).rgb());
+                }
+        }
+        p.box(peak - ridge / 2, high, ridge, 1, sun);
         p.box(left - 2, y + 1, width + 4, 1, ink);
+        p.box(left, y + 2, width, 1, beam);
+        p.box(door + 1, 24, 4, 1, 0x5d3633);
+        p.dot(door + 3, 23, light);
+        p.box(door, 30, 6, 1, 0x877075);
+        if (r == 0) {
+            for (int x : {left, right - 2})
+                for (int j = 0; j < 3; j++)
+                    p.dot(x + j, y + 3 + (x == left ? 2 - j : j), beam);
+        } else if (r == 1) {
+            for (int j = 0; j < 5; j++) {
+                p.box(left + j / 2, y + 2 + j, 2, 2, j % 2 ? 0x398555 : 0x689d38);
+                if (j % 2)
+                    p.dot(left + j / 2, y + 2 + j, 0xffddb1);
+            }
+            p.box(peak, high - 3, 1, 4, 0xffda73);
+            p.box(peak - 1, high - 2, 3, 1, light);
+        } else if (r == 2) {
+            for (int x : {left, right - 1})
+                for (int j = y + 2; j < 28; j += 3) {
+                    p.box(x - 1, j, 4, 3, 0x514961);
+                    p.box(x - 1, j, 3, 2, 0x9593a0);
+                    p.box(x - 1, j, 2, 1, 0xcac1b9);
+                }
+            for (int x = left; x < right; x += 4)
+                p.dot(x, y, 0xffce70);
+        } else {
+            for (int x : {left, right - 2}) {
+                p.poly(ink, {{x - 1, y + 1}, {x + 1, y - 6}, {x + 4, y + 1}});
+                p.poly(light, {{x, y}, {x + 1, y - 5}, {x + 3, y}});
+            }
+        }
+        if (tier > 0) {
+            p.box(door - 1, 21, 8, 2, ink);
+            p.box(door, 21, 6, 1, sun);
+            p.box(door - 1, 23, 1, 5, beam);
+            p.box(door + 6, 23, 1, 5, beam);
+        }
         if (design >= 4) {
             int x = design & 1 ? 17 : 9;
             p.poly(ink, {{x - 5, y + 1}, {x, y - 6}, {x + 5, y + 1}});
@@ -318,7 +380,24 @@ void building(QImage &im, int r, int k, int variant = 0) {
         p.box(19, 25, 5, 3, 0xf66c33);
         p.box(20, 26, 3, 2, light);
     }
+    if (k == School || k == Library) {
+        p.box(6, 14, 16, 5, ink);
+        for (int x = 7; x < 22; x += 3) {
+            p.box(x, 15, 2, 3, 0x639ca8);
+            p.dot(x, 15, light);
+        }
+        p.box(5, 19, 18, 1, side);
+        p.box(10, 8, 7, 5, ink);
+        p.box(11, 9, 5, 3, k == School ? 0xf9bd54 : 0x84e1cb);
+        p.box(13, 9, 1, 3, side);
+    }
     if (k == Store) {
+        for (int x : {18, 22}) {
+            p.box(x, 25, 5, 5, ink);
+            p.box(x + 1, 26, 3, 3, 0xc4773c);
+            for (int j = 0; j < 3; j++)
+                p.dot(x + 1 + j, 26 + j, light);
+        }
         p.box(6, 22, 12, 7, ink);
         p.box(7, 23, 10, 6, side);
         p.box(7, 25, 10, 1, wall);
@@ -326,6 +405,46 @@ void building(QImage &im, int r, int k, int variant = 0) {
 }
 } // namespace
 Art::Art() {
+    // Sub-tile detail is sampled once per patch, in world coordinates.
+    for (int v = 0; v < 32; v++) {
+        Pixel p(meadow[v], 24, 24);
+        for (int j = 0; j < 5; ++j) {
+            U h = hash32(v * 91 + j);
+            int x = 2 + h % 18, y = 3 + h / 32 % 18;
+            p.fillRect(x - 1, y, 4, 1, Color(25, 75, 60, 48));
+            p.fillRect(x, y - 1, 1, 2, Color(27, 99, 51, 86));
+            p.fillRect(x + 2, y - 2, 1, 2, Color(235, 249, 114, 106));
+            if (!j && v % 4 == 0) {
+                p.box(x - 1, y - 2, 2, 2, v % 8 ? 0xffcc53 : 0xffac92);
+                p.dot(x - 1, y - 3, light);
+                p.dot(x + 3, y - 1, light);
+            }
+            if (j == 1 && v % 5 == 1) {
+                p.box(x, y - 1, 3, 2, 0x737e6c);
+                p.box(x, y - 1, 2, 1, 0xcac798);
+            }
+        }
+    }
+    for (int v = 0; v < 16; ++v) {
+        Pixel p(ripples[v], 24, 24);
+        for (int j = 0; j < 3; ++j) {
+            U h = hash32(v * 53 + j);
+            int x = h % 15, y = 2 + h / 16 % 19;
+            p.fillRect(x, y, 5, 1, Color(10, 73, 109, 40));
+            p.fillRect(x + 3, y - 1, 4, 1, Color(199, 255, 244, 56));
+        }
+    }
+    for (int i = 0; i < 4; i++)
+        for (int v = 0; v < 4; v++)
+            tree(canopy[i][v], i + 3, v);
+    {
+        Pixel p(halo, 48, 48);
+        QRadialGradient lightPool(24, 24, 24);
+        lightPool.setColorAt(0, Color(255, 215, 112, 175));
+        lightPool.setColorAt(.38, Color(255, 153, 51, 78));
+        lightPool.setColorAt(1, Color(255, 151, 46, 0));
+        p.fillRect(0, 0, 48, 48, lightPool);
+    }
     for (int i = 1; i <= 9; i++)
         tree(plants[i], i);
     for (int r = 0; r < 4; r++) {
@@ -375,6 +494,8 @@ Art::Art() {
                                    0x704638, 0x6091c0, 0x61d8e6, 0x6da33e, 0xd885ff}[k];
             if (k == 8) {
                 p.poly(c, {{1, 4}, {5, 7}, {10, 5}, {15, 8}, {9, 11}, {5, 9}, {1, 12}});
+                p.box(7, 8, 4, 1, light);
+                p.box(2, 5 + s, 1, 5, c);
                 p.dot(12, 7, ink);
                 continue;
             }
@@ -382,14 +503,33 @@ Art::Art() {
                 p.poly(c, {{1, 3 + s * 6}, {9, 7}, {16, 3 + s * 6}, {9, 11}});
                 p.box(10, 6, 3, 3, c);
                 p.dot(12, 6, ink);
-                if (k == 7)
+                if (k == 7) {
+                    p.box(8, 9, 5, 1, light);
+                    p.box(13, 7, 2, 1, 0xf5ab46);
+                    p.box(4, 4 + s * 5, 3, 1, 0x35557e);
                     continue;
+                }
             }
             p.box(4 + s, 11, 2, 4 - s, ink);
             p.box(10 - s, 11, 2, 3 + s, ink);
-            p.oval(2, 6, 12, 7, c);
+            int shade = rgb(c).darker(145).rgb();
+            p.box(6 - s, 11, 2, 3, shade);
+            p.box(12 + s, 11, 2, 3, shade);
+            p.oval(2, 6, 12, 7, shade);
+            p.oval(2, 5, 11, 7, c);
+            p.box(5, 6, 5, 1, rgb(c).lighter(116).rgb());
+            if (k == 2)
+                for (int x = 3; x < 11; x += 3)
+                    p.oval(x, 4, 4, 4, c);
             p.box(10, 5, 6, 6, c);
+            p.box(13, 9, 3, 2, blend(rgb(c), rgb(light), .65).rgb());
+            p.box(12, 10, 2, 1, shade);
             p.dot(14, 7, ink);
+            if (k == 0)
+                p.box(1, 7 + s, 3, 3, 0xfff6dd);
+            if (k == 1)
+                for (int x : {4, 7, 9})
+                    p.dot(x, 8 + x % 2, light);
             p.box(15, 9, 2, 1, ink);
             if (k != 9) {
                 p.box(10, 4, 2, 3, c);
@@ -401,8 +541,10 @@ Art::Art() {
                 if (k)
                     p.box(8, 2, 8, 1, c);
             }
-            if (k == 4 || k == 5)
+            if (k == 4 || k == 5) {
                 p.box(0, 5 + s, 4, 4, c);
+                p.box(0, 5 + s, 2, 3, k == 4 ? light : ink);
+            }
             if (k == 3)
                 p.box(6, 7, 4, 3, ink);
             if (k == 9)
@@ -415,6 +557,17 @@ Art::Art() {
         p.poly(0xc9ae97, {{3, 19}, {12, 2}, {9, 16}, {7, 15}});
         p.poly(0xfaf5e0, {{6, 12}, {12, 1}, {19, 13}, {14, 10}, {12, 14}, {10, 10}});
     }
+    summit[0] = peak;
+    summit[1] = peak.flipped(Qt::Horizontal);
+    {
+        Pixel p(summit[2], 26, 27);
+        p.poly(0x48576a, {{0, 22}, {9, 7}, {14, 11}, {18, 6}, {26, 23}, {16, 26}, {6, 25}});
+        p.poly(0x9b9792, {{1, 22}, {9, 7}, {7, 20}, {13, 15}, {10, 24}});
+        p.poly(0xb7af97, {{9, 21}, {18, 6}, {15, 18}, {13, 17}});
+        p.poly(0xe4e6d9, {{5, 13}, {9, 7}, {13, 13}, {9, 11}, {8, 14}});
+        p.box(15, 10, 5, 2, 0xd4e1d8);
+    }
+
     {
         Pixel p(ship, 24, 24);
         p.poly(0x593439, {{0, 16}, {24, 16}, {19, 21}, {5, 21}});
@@ -564,7 +717,7 @@ QImage Art::landscape() {
 Color Art::color(const World &w, int p, int layer) {
     const Tile &t = w.map[p];
     int g = t.g;
-    static constexpr int palette[]{0x18517b, 0x258fa4, 0x52bad1, 0x389bc1, 0xf2d387, 0x93bd5a, 0x439459,
+    static constexpr int palette[]{0x18517b, 0x258fa4, 0x52bad1, 0x389bc1, 0xf2d387, 0x88ba60, 0x53985b,
                                    0x959c57, 0x948b82, 0xdfae61, 0xb7b951, 0x549672, 0x9db496, 0xd1e4dc,
                                    0x258553, 0x643e50, 0x6bbfa4, 0x927acb, 0xc96bad};
     Color c = rgb(palette[g]);
@@ -583,10 +736,10 @@ Color Art::color(const World &w, int p, int layer) {
         return rgb(t.road == 2 ? 0x765049 : 0xd5ad73);
     if (g <= Sea) {
         c = t.h < 41 ? blend(rgb(0x12375f), rgb(0x206b91), t.h / 41.)
-                     : blend(rgb(0x218fa2), rgb(0x61d4bd), (t.h - 41) / 9.);
+                     : blend(rgb(0x237fa1), rgb(0x61d4bd), (t.h - 41) / 9.);
         for (int d : {1, -1, w.n, -w.n})
             if (p + d >= 0 && p + d < w.n * w.n && !w.map[p + d].water()) {
-                c = rgb(0x98e7cf);
+                c = rgb(0x79dabe);
                 break;
             }
     }

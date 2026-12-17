@@ -1,6 +1,7 @@
 #include "game.h"
 void Game::refresh() {
     terrain = Art::terrain(w, layer);
+    groundDetail = {};
     territory();
     w.dirty.clear();
     lastDay = w.day;
@@ -47,8 +48,52 @@ void Game::render() {
         refresh();
     if (lastDay / 12 != w.day / 12 || seenRevision != w.revision)
         territory();
-    for (int p : w.dirty)
-        terrain.setPixel(p % w.n, p / w.n, Art::color(w, p, layer).rgb());
+    // Keep nearest-neighbour scaling. Nine small colour patches per tile
+    // soften depth steps without filtering the sprites or bleeding across roads.
+    const bool patches = zoom > 9 && (layer == 0 || layer == 10);
+    if (!patches)
+        groundDetail = {};
+    bool rebuild = patches && groundDetail.isNull();
+    if (rebuild)
+        groundDetail = QImage(w.n * 3, w.n * 3, QImage::Format_RGB32);
+    auto patch = [&](int p) {
+        int x = p % w.n, y = p / w.n;
+        auto at = [&](int dx, int dy) {
+            int q = w.offset(p, dx, dy);
+            return q < 0 || w.map[q].road || w.map[q].water() != w.map[p].water() ? p : q;
+        };
+        auto pixels = reinterpret_cast<const QRgb *>(terrain.constBits());
+        auto mid = [](QRgb a, QRgb b) { return (a & b) + (((a ^ b) & 0xfefefe) >> 1); };
+        QRgb c = pixels[p];
+        for (int j = -1; j <= 1; ++j) {
+            auto *out = reinterpret_cast<QRgb *>(groundDetail.scanLine(y * 3 + 1 + j)) + 3 * x;
+            QRgb line = mid(c, mid(c, pixels[at(0, j)]));
+            for (int i = -1; i <= 1; i++) {
+                QRgb other = mid(pixels[at(i, 0)], pixels[at(i, j)]);
+                out[i + 1] = w.map[p].road ? c : mid(line, mid(line, other));
+            }
+        }
+    };
+    vector<int> changes;
+    for (int p : w.dirty) {
+        auto col = Art::color(w, p, layer).rgb();
+        if (col != terrain.pixel(p % w.n, p / w.n)) {
+            terrain.setPixel(p % w.n, p / w.n, col);
+            if (patches && !rebuild)
+                changes.push_back(p);
+        }
+    }
+    if (rebuild) {
+        for (int p = 0; p < w.n * w.n; ++p)
+            patch(p);
+    } else
+        for (int p : changes)
+            for (int j = -1; j <= 1; j++)
+                for (int i = -1; i <= 1; i++) {
+                    int q = w.offset(p, i, j);
+                    if (q >= 0)
+                        patch(q);
+                }
     w.dirty.clear();
     lastDay = w.day;
     double z = zoom, ox = sw / 2 - cx * z, oy = sh / 2 - cy * z;
@@ -60,7 +105,7 @@ void Game::render() {
                 g->translate(round(sin(clock * 64) * 3), round(cos(clock * 41) * 2));
                 break;
             }
-    g->drawImage(mapRect, terrain);
+    g->drawImage(mapRect, patches ? groundDetail : terrain);
     int x0 = max(0, int(-ox / z) - 3), y0 = max(0, int(-oy / z) - 4), x1 = min(w.n, int((sw - ox) / z) + 4),
         y1 = min(w.n, int((sh - oy) / z) + 5);
     auto stampImage = [&](const QImage &im, QPointF pt, double width, double anchor = .75) {
@@ -93,24 +138,37 @@ void Game::render() {
                     g->restore();
                     continue;
                 }
-                if (z > 12 && !t.water() && !t.road) {
+                if (z > 12 && !t.road && !t.water()) {
+                    if ((z > 23 || (z > 14 && h % 4 == 0)) &&
+                        (t.g == Plain || t.g == Forest || t.g == Grassland || t.g == Hill || t.g == Jungle) &&
+                        !t.tree())
+                        stampImage(art.meadow[h % 32], pt, z, .5);
+                    // Irregular strips in the neighbouring biome colour break up straight edges.
                     for (int k = 0; k < 4; k++) {
                         int q = w.offset(p, array<int, 4>{1, -1, 0, 0}[k], array<int, 4>{0, 0, 1, -1}[k]);
-                        if (q < 0 || !w.map[q].water())
+                        if (q < 0 || w.map[q].road)
                             continue;
-                        for (int a = 0; a < 5; a++) {
-                            double d = z * (.06 + .026 * (hash32(h + a) % 5)), off = z * (a * .2 - .5);
-                            g->fillRect(QRectF(pt.x() + (k < 2 ? (k ? -z * .5 : z * .5 - d) : off),
-                                               pt.y() + (k >= 2 ? (k == 3 ? -z * .5 : z * .5 - d) : off),
-                                               k < 2 ? d : z * .21, k >= 2 ? d : z * .21),
-                                        Color(250, 220, 150, 194));
+                        auto &adj = w.map[q];
+                        bool shore = adj.water();
+                        if (!shore && (adj.g == t.g || z < 23 || t.g == Peak || adj.g == Peak ||
+                                       adj.g == Lava || t.g == Lava))
+                            continue;
+                        Color edge = shore ? rgb(0xffdf99) : Color::fromRgb(terrain.pixel(q % w.n, q / w.n));
+                        edge.setAlpha(shore ? 215 : 101);
+                        for (int j = 0; j < 5; ++j) {
+                            double d = z * (.06 + .033 * (hash32(h + j + 7 * k) % 5)),
+                                   off = z * (j * .2 - .5);
+                            auto strip = [&](double depth, Color c) {
+                                g->fillRect(
+                                    QRectF(pt.x() + (k < 2 ? (k ? -z * .5 : z * .5 - depth) : off),
+                                           pt.y() + (k >= 2 ? (k == 3 ? -z * .5 : z * .5 - depth) : off),
+                                           k < 2 ? depth : z * .21, k >= 2 ? depth : z * .21),
+                                    c);
+                            };
+                            if (shore)
+                                strip(d + z * .064, Color(155, 113, 60, 106));
+                            strip(d, edge);
                         }
-                    }
-                    if (z > 19 && h % 5 == 1 && !t.plant && t.g != Peak) {
-                        for (int a = 0; a < 3; a++)
-                            g->fillRect(QRectF(pt.x() + z * (a - 1) * .125, pt.y() + z * (a % 2) * .08,
-                                               z * .07, z * .09),
-                                        a == 1 ? Color(255, 235, 154, 197) : Color(34, 90, 54, 104));
                     }
                 }
                 if (z > 9 && t.road == 1) {
@@ -141,13 +199,17 @@ void Game::render() {
                             g->translate(pt);
                             g->rotate(k * 90);
                             for (int l = 0; l < 4; l++) {
-                                double depth = z * (.06 + .05 * sin(clock * 1.6 + p * .16 + l * .82));
+                                double depth = z * (.09 + .055 * sin(clock * 1.6 + p * .16 + l * .82));
+                                g->fillRect(QRectF(z * (-.5 + .25 * l), -z * .51, z * .261, depth + z * .18),
+                                            Color(171, 247, 205, 80));
                                 g->fillRect(QRectF(z * (-.5 + .25 * l), -z * .51, z * .261, depth + 1),
                                             Color(255, 251, 211, 183));
                             }
                             g->restore();
                         }
                     }
+                    if (z > 14 && h % (z > 23 ? 3 : 9) == 0)
+                        stampImage(art.ripples[(h / 3) % 16], pt, z, .5);
                     if (opt.water && h % 11 == 0) {
                         double a = sin(clock * 1.9 + (h % 500) * .15);
                         g->fillRect(QRectF(pt.x() + z * (a * .2 - .4), pt.y(), z * (.47 + .28 * a),
@@ -157,8 +219,10 @@ void Game::render() {
                     continue;
                 }
                 if (t.g == Peak) {
-                    if (h % 5 == 0 || z >= 14)
-                        stampImage(art.peak, pt, z * (1.72 + (h % 8) * .07));
+                    if (h % 5 == 0 || z >= 14) {
+                        pt += QPointF((int(h % 19) - 9) * .035 * z, (int(h / 20 % 15) - 7) * .043 * z);
+                        stampImage(art.summit[h % 3], pt, z * (1.22 + (h % 13) * .096));
+                    }
                     continue;
                 }
                 if (t.g == Lava || ((t.g >= Fairy) && h % 7 == 0)) {
@@ -182,7 +246,7 @@ void Game::render() {
                         g->fillRect(QRectF(pt.x() - .17 * z, pt.y() - .12 * z, z * .34, z * .23),
                                     rgb(t.ore == Gold ? 0xffcd61 : 0xc2b0a1));
                     }
-                } else if (z > 11 && h % 3 == 0 && !t.road) {
+                } else if (z > 11 && z <= 18 && h % 3 == 0 && !t.road) {
                     g->fillRect(QRectF(pt.x() - z * .25, pt.y(), z * .23, z * .1), Color(255, 246, 173, 70));
                     g->fillRect(QRectF(pt.x() + z * .2, pt.y() - z * .19, z * .12, z * .1),
                                 Color(42, 70, 53, 60));
@@ -215,23 +279,48 @@ void Game::render() {
         if (profiling)
             costs[1] += paintTime.nsecsElapsed();
         if (opt.lights) {
-            int alpha = int((1 - cos((w.day + acc) * (6.28318530718 / Year))) * 46);
-            g->fillRect(mapRect, Color(22, 21, 81, alpha));
-            if (alpha > 48 && z > 8)
+            double angle = (w.day + acc) * (6.28318530718 / Year);
+            double sun = cos(angle);
+            int alpha = qRound(125 * clamp((.36 - sun) / 1.36, 0., 1.));
+            if (alpha)
+                g->fillRect(mapRect, Color(24, 28, 90, alpha));
+            double dusk = max(0., 1. - abs(sun) * 2.1);
+            if (dusk > 0)
+                g->fillRect(mapRect, Color(255, sin(angle) > 0 ? 137 : 190, 89, int(47 * dusk)));
+            if (alpha > 18 && z > 8) {
+                g->save();
+                g->setOpacity((alpha - 18) / 107.);
                 for (auto &t : w.towns)
                     if (t.count)
                         for (auto &h : t.houses) {
-                            if (h.kind != House && h.kind != Palace && h.kind != Market)
+                            auto b = screen(h.pos);
+                            if (b.x() < -3 * z || b.y() < -2 * z || b.x() > sw + 3 * z || b.y() > sh + 3 * z)
                                 continue;
-                            auto p = screen(h.pos) + QPointF(.3 * z, -.11 * z);
-                            if (p.x() < 0 || p.x() > sw || p.y() < 0 || p.y() > sh)
-                                continue;
-                            QRadialGradient glow(p, z * .64);
-                            glow.setColorAt(0, Color(255, 195, 85, alpha + 52));
-                            glow.setColorAt(1, Qt::transparent);
-                            g->fillRect(QRectF(p.x() - z * .65, p.y() - z * .65, z * 1.3, z * 1.3), glow);
-                            g->fillRect(QRectF(p.x(), p.y(), z * .13, z * .17), gold());
+                            double u = (2.08 + .14 * h.level) * z / 28;
+                            if (h.kind == House) {
+                                int design = hash32(h.pos + t.custom) % 8;
+                                int left = h.level == 1 ? 4 + (design & 1) : 2, right = 27 - left;
+                                int door = design % 3 == 0 ? left + 3 : design % 3 == 1 ? right - 7 : 11;
+                                auto window = [&](int x, int y) {
+                                    QPointF p =
+                                        b + QPointF((x + 1.5 - 14) * u, z * .43 + (y + 1.5 - 32 * .93) * u);
+                                    stampImage(art.halo, p, 14 * u, .5);
+                                    g->fillRect(QRectF(p.x() - 1.5 * u, p.y() - 1.5 * u, u, 3 * u),
+                                                rgb(0xffef99));
+                                    g->fillRect(QRectF(p.x() + .5 * u, p.y() - 1.5 * u, u, 3 * u),
+                                                rgb(0xffcc66));
+                                };
+                                for (int x : {left + 3, right - 5})
+                                    if (x + 3 < door || x > door + 6)
+                                        window(x, 23);
+                                if (h.level >= 3)
+                                    for (int x : {5, 12, 19})
+                                        window(x, 15);
+                            } else if (h.kind == Market || h.kind == Palace || h.kind == Workshop)
+                                stampImage(art.halo, b, z * 1.65, .5);
                         }
+                g->restore();
+            }
             if (w.season() == 3)
                 g->fillRect(mapRect, Color(180, 220, 255, 27));
         }

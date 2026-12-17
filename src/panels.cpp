@@ -683,7 +683,7 @@ void Game::inspector() {
     g->fillRect(QRectF(panel.left() + 14, panel.top() + 61, 312, 2), mint());
     double x = panel.x() + 15, y = panel.y() + 11;
     bool tabs = (inspect == Citizen && w.person(selected)) || inspect == City;
-    double startY = y + (tabs ? 99 : 55);
+    double startY = y + (tabs ? 94 : 55);
     if (tabs) {
         for (int i = 0; i < 3; i++) {
             QString name = inspect == Citizen ? word("Житель|Семья|Жизнь", "Resident|Family|Life", i)
@@ -708,10 +708,10 @@ void Game::inspector() {
     g->setClipRect(panel.adjusted(6, tabs ? 103 : 54, -6, -12));
     double line = startY - scroll;
     auto row = [&](QString label, QString value, Color color = rgb(0xeee9d9)) {
-        g->fillRect(QRectF(x, line + 25, 309, 1), Color(106, 141, 161, 45));
-        text({x, line, 144, 26}, label, 14, muted(), Qt::AlignLeft | Qt::AlignVCenter);
-        text({x + 137, line, 172, 26}, value, 15, color, Qt::AlignRight | Qt::AlignVCenter, true);
-        line += 26;
+        g->fillRect(QRectF(x, line + 23, 309, 1), Color(106, 141, 161, 32));
+        text({x, line, 134, 24}, label, 14, rgb(0xb2cadd), Qt::AlignLeft | Qt::AlignVCenter);
+        text({x + 137, line, 172, 24}, value, 15, color, Qt::AlignRight | Qt::AlignVCenter, true);
+        line += 24;
     };
     auto link = [&](QString label, std::function<void()> cb, bool on = false) {
         if (line >= startY - 6 && line + 32 <= panel.bottom() - 8)
