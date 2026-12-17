@@ -44,10 +44,16 @@ void Game::actors() {
                 auto h = hash32(p);
                 auto pt =
                     screen(p) + QPointF((int(h % 19) - 9) * .026 * z, (int(h / 20 % 15) - 7) * .029 * z);
-                if (opt.fx)
-                    pt.rx() += sin(clock * 1.4 + p) * .04 * z;
-                queue.push_back({pt, nullptr, &art.plants[u.plant],
-                                 z * (1.55 * (u.age < 14 ? .64 : 1.) * .81 + h % 31 * .017), -3});
+                bool beside = false;
+                for (int dx : {-1, 0, 1})
+                    for (int dy : {-1, 0, 1}) {
+                        int q = w.offset(p, dx, dy);
+                        if (q >= 0 && w.map[q].road == 3)
+                            beside = true;
+                    }
+                queue.push_back(
+                    {pt, nullptr, &art.plants[u.plant],
+                     (beside ? .61 : 1.) * z * (1.55 * (u.age < 14 ? .64 : 1.) * .81 + h % 31 * .017), -3});
             }
     }
 
@@ -65,8 +71,7 @@ void Game::actors() {
         if (!t.count)
             continue;
         auto pt = screen(t.pos);
-        if (!t.houses.size())
-            queue.push_back({pt, nullptr, &art.house[t.race][House], max(10., 2 * z), House});
+
         if (z > 8 && visible(pt, 3 * z)) {
             g->fillRect(QRectF(pt.x(), pt.y() - 2 * z, max(1., .11 * z), z * 2), rgb(0x39263c));
             for (int j = 0; j < 6; j++) {
@@ -201,8 +206,7 @@ void Game::actors() {
         else
             stamp(art.folk[a.race][pose % 2], b, s, .89);
         if (z > 22 && !moving && a.id != w.controlled) {
-            if (a.act == Talking)
-                text({b.x() - 14, b.y() - s * 1.4, 28, 21}, "•••", 13, gold());
+
             if (a.act == Working && a.taskEnd > w.day) {
                 double t = sin((w.day + fmod(acc, 1.)) * 3 + a.id);
                 g->setPen(QPen(rgb(0x5d422e), max(1., z * .045)));
@@ -237,7 +241,7 @@ void Game::actors() {
             g->fillRect(QRectF(loc.x() - s * .1, loc.y() + s * .02, s * .2, s * .045), gold());
         }
         if (opt.activities && z >= 24 && a.id != w.controlled) {
-            QRectF badge(b.x() - 10, b.y() - s * 1.12 - 16, 20, 19);
+            QRectF badge(b.x() - 7, b.y() - s * 1.05 - 13, 14, 14);
             box(badge, rgb(0x102336), 4, a.act == Resting ? gold() : mint());
             if (a.commute && a.act != Resting)
                 icon(badge.adjusted(2, 2, -2, -2), art.house[a.race][House]);
@@ -246,7 +250,7 @@ void Game::actors() {
                                           Garden, Library, Hospital, Palace, Palace, School}[a.job];
                 icon(badge.adjusted(1, 1, -1, -1), art.house[a.race][type]);
             } else
-                text(badge, word("›|●|!|…|▣|★|?|+", "›|●|!|…|▣|★|?|+", a.act), 14, gold());
+                text(badge, word("›|●|!|…|▣|★|?|+", "›|●|!|…|▣|★|?|+", a.act), 11, gold());
         }
         if (opt.fx && moving && z > 18 && w.map[a.pos].road == 1) {
             double f = fmod(phase * 2, 1.);

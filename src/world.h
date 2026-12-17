@@ -129,6 +129,8 @@ enum EventKind {
     WarStarted,
     WarEnded,
     Wonder,
+    Damage,
+    CropLoss,
     EventCount
 };
 enum Action { Working, Eating, Resting, Talking, Hauling, Playing, Seeking, Steered };
@@ -277,15 +279,33 @@ struct Campaign {
 struct Reign {
     int city, id, family, start, end = -1;
 };
-enum Power { Meteor = 91, Caldera, Deluge, Drought, WildBloom, Prism, Island, Pop, Quake, Whiteout, Cleanse };
+enum Power {
+    Meteor = 91,
+    Caldera,
+    Deluge,
+    Drought,
+    WildBloom,
+    Prism,
+    Island,
+    Pop,
+    Quake,
+    Whiteout,
+    Cleanse,
+    Wildfire
+};
 inline bool timed(int k) {
-    return (k >= Meteor && k <= Drought) || (k >= Pop && k <= Whiteout);
+    return k == Wildfire || (k >= Meteor && k <= Drought) || (k >= Pop && k <= Whiteout);
 }
 struct Hazard {
     int kind, pos, r, age = 0;
-    int onset() const { return kind == Meteor ? 5 : kind == Pop ? 3 : 2; }
+    int onset() const { return kind == Meteor ? 5 : kind == Pop ? 0 : 2; }
     int life() const {
-        return kind == Drought ? 64 : kind == Caldera ? 44 : kind == Deluge ? 32 : kind == Whiteout ? 28 : 14;
+        return kind == Wildfire   ? 56
+               : kind == Drought  ? 64
+               : kind == Caldera  ? 44
+               : kind == Deluge   ? 32
+               : kind == Whiteout ? 28
+                                  : 14;
     }
 };
 struct Recede {
@@ -297,6 +317,8 @@ struct World {
     vector<Recede> temporary;
     vector<int> vents;
     void advanceHazards();
+    void impact(const Hazard &h);
+    void reap();
     void clearHazards(int p, int radius);
     bool trigger(int kind, int p, int r);
 

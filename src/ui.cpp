@@ -339,16 +339,17 @@ void Game::findObjects() {
         add(tr2("Житель", "Citizen"), w.pname(a.id, a.race, a.family) + " #" + num(a.id), Citizen, a.id);
 }
 void Game::tools() {
-    static const vector<vector<int>> tabs{{1, 2, 3, 4, 5, 6, 7, 8, 64, Island},
-                                          {10, 11, 12, 13, 66, 69, 70, 71, 72, 73, 74},
-                                          {20, 21, 22, 23, 24, 25, 26, 27, 28},
-                                          {80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90},
-                                          {30, 31, 32, 33, 34, 35, 36},
-                                          {40, 41, 42, 43, 75, 76, 77, 78, 90, WildBloom, Prism},
-                                          {50, 51, 52, 53, 60, 61, 62, 63, 64, 67, 68},
-                                          {},
-                                          {},
-                                          {Pop, Meteor, Caldera, Quake, Deluge, Drought, Whiteout, Cleanse}};
+    static const vector<vector<int>> tabs{
+        {1, 2, 3, 4, 5, 6, 7, 8, 64, Island},
+        {10, 11, 12, 13, 66, 69, 70, 71, 72, 73, 74},
+        {20, 21, 22, 23, 24, 25, 26, 27, 28},
+        {80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90},
+        {30, 31, 32, 33, 34, 35, 36},
+        {40, 41, 42, 43, 75, 76, 77, 78, 90, WildBloom, Prism},
+        {50, 51, 52, 53, 60, 61, 62, 63, 64, 67, 68},
+        {},
+        {},
+        {Pop, Meteor, Wildfire, Caldera, Quake, Deluge, Drought, Whiteout, Cleanse}};
     double span = min(1390., sw - 312.), x = (sw - span) * .5 + 32, y = sh - 185;
     block({x - 12, y, span + 24, 172});
     double slot = span / 11.;
@@ -451,6 +452,19 @@ void Game::tools() {
     for (int j = offset; j < min(int(items.size()), offset + (items.size() > 11 ? 10 : 11)); j++) {
         int i = items[j];
         QRectF r(x + width * (j - offset), y + 54, width - 5, 72);
+        if (tab == 9) {
+            int group = j < 3 ? 0 : j < 5 ? 1 : j < 8 ? 2 : 3;
+            if (j == 0 || j == 3 || j == 5 || j == 8) {
+                int length = group == 1 ? 2 : group == 3 ? 1 : 3;
+                auto color = rgb(array<int, 4>{0xffab76, 0xecc78d, 0x8ddbef, 0x84e5ae}[group]);
+                QRectF label(r.x(), y + 49, width * length - 6, 16);
+                text(label,
+                     word("Разрушение|Геология|Погода|Природа", "Destruction|Geology|Weather|Nature", group),
+                     11, color);
+                g->fillRect(QRectF(label.x(), y + 65, label.width(), 1), color);
+            }
+            r.adjust(0, 14, 0, 2);
+        }
         bool hot = r.contains(mouse);
         box(r,
             i == tool ? rgb(0x23554f)
@@ -458,14 +472,27 @@ void Game::tools() {
                       : rgb(0x1d2d42),
             7, i == tool ? mint() : Color(68, 110, 121, 90));
         QRectF ic(r.center().x() - 15, y + 60, 30, 30);
-        if (i >= Pop && i <= Cleanse) {
+        if (tab == 9)
+            ic.translate(0, 10);
+        if (i >= Pop && i <= Wildfire) {
             g->save();
             g->translate(ic.topLeft());
             g->scale(2, 2);
             auto pix = [&](int x, int y, int dx, int dy, int c) { g->fillRect(x, y, dx, dy, rgb(c)); };
+            if (i == Wildfire) {
+                for (int l = 0; l < 12; l++) {
+                    int half = l < 7 ? l / 2 + 1 : 5 - (l - 7) / 2;
+                    pix(7 - half + l % 2, l + 2, half * 2, 1, l < 6 ? 0xff653b : 0xec4323);
+                    if (l > 5)
+                        pix(6 - (l - 6) / 3, l + 2, 2 + (l - 6) / 3 * 2, 1, l < 10 ? 0xffab27 : 0xffef91);
+                }
+                pix(11, 3, 1, 2, 0xffcf51);
+                pix(3, 5, 1, 1, 0xff973d);
+            }
             if (i == Pop) {
-                pix(3, 5, 10, 7, 0x9567e6);
-                pix(5, 3, 6, 11, 0xcb7dff);
+                pix(3, 5, 10, 7, 0x8294aa);
+                pix(5, 3, 6, 11, 0x455475);
+                pix(9, 2, 3, 2, 0xec6b36);
                 pix(7, 5, 2, 7, 0xffe482);
                 pix(5, 8, 6, 1, 0xffe482);
                 pix(11, 1, 2, 2, 0xffffbf);
@@ -632,27 +659,29 @@ void Game::tools() {
         }
         if (starred.contains(i))
             text(r.adjusted(0, 0, -5, -31), "★", 12, gold(), Qt::AlignRight);
-        text(r.adjusted(2, 39, -2, 0), toolName(i), width > 94 ? 15 : 13, i == tool ? mint() : rgb(0xe9e9de),
-             Qt::AlignCenter, true);
+        text(r.adjusted(2, tab == 9 ? 33 : 39, -2, 0), toolName(i), width > 94 ? 15 : 13,
+             i == tool ? mint() : rgb(0xe9e9de), Qt::AlignCenter, true);
         QString tip = toolName(i) + tr2("  ·  ПКМ в избранное", "  ·  Right-click to star");
         if (i >= People && i < Camp)
             tip = tr2("На суше появятся жители, всего ", "Place settlers on land, group of ") +
                   num(1 + radius * 2);
         if (i == Inspire)
             tip = tr2("Ускорить исследования поселения", "Boost the town’s research");
-        if (i >= Meteor && i <= Island)
+        if (i >= Meteor && i <= Wildfire)
             tip = word(
-                "Оставляет камни и самоцветы|Создаёт лавовое жерло|Затапливает центр кисти|Высушивает "
-                "почву|Восстанавливает почву и цветы|Создаёт кристаллическую рощу|Поднимает сушу с пляжем",
-                "Leaves rocks and gems|Opens a lava vent|Floods the centre|Dries the soil|Restores soil and "
-                "flowers|Creates a crystal grove|Raises a sandy island",
+                "Удар через 5 тактов. Разрушает кварталы, оставляет руду|Лава уничтожает дома и перекрывает "
+                "пути|Вода смывает поля и дома в низинах|Падает урожай, иссякают запасы еды|Возвращает влагу "
+                "и плодородие|Создаёт залежи самоцветов для добычи|Поднимает сушу с пляжем|Мгновенный взрыв. "
+                "Смертельно в центре|Ломает дома и дороги вдоль трещины|Мороз ранит жителей и портит "
+                "урожай|Гасит бедствие и возвращает равнину|Огонь идёт по растениям и постройкам",
+                "Impact in 5 ticks. Destroys blocks, leaves ore|Lava destroys homes and blocks paths|Flood "
+                "washes away lowland fields and homes|Crops fail and food stocks shrink|Restores soil "
+                "moisture and fertility|Creates mineable gems|Raises a sandy island|Instant blast. Lethal at "
+                "the centre|Breaks buildings and roads along a fault|Cold hurts residents and spoils "
+                "crops|Stops hazards and restores plains|Fire spreads through plants and buildings",
                 i - Meteor);
-        if (i >= Pop && i <= Cleanse)
-            tip = word("Звёздная волна оставляет цветную поляну|Раскол земли временно меняет дороги и "
-                       "рельеф|Снег временно охлаждает землю|Убирает бедствия и возвращает равнину",
-                       "Star wave leaves a colourful meadow|Fissures disrupt roads and hills|Snow chills the "
-                       "ground|End effects and restore plains",
-                       i - Pop);
+        if (timed(i))
+            tip += tr2(" · Радиус ", " · Radius ") + num(max(1, radius));
         if (i == Supplies)
             tip = tr2("Добавить по 90 единиц на склад", "Add 90 of each resource to storage");
         if (i == Upgrade)
@@ -697,12 +726,18 @@ void Game::tools() {
             },
             opt.activities, "", 14);
     btn({x, y, 92, 27}, toolName(0), [this] { choose(0); }, tool == 0, "", 13);
-    btn({x + 97, y, 36, 27}, "−", [this] { radius = max(0, radius - 1); });
-    text({x + 133, y, 100, 27}, tr2("Кисть ", "Brush ") + num(radius * 2 + 1), 14, muted());
-    btn({x + 233, y, 36, 27}, "+", [this] { radius = min(32, radius + 1); });
-    btn(
-        {x + 274, y, 51, 27}, shape ? "□" : "○", [this] { shape ^= 1; }, false,
-        tr2("Форма кисти", "Brush shape"), 19);
+    btn({x + 97, y, 36, 27}, "−", [this] { radius = max(timed(tool) ? 1 : 0, radius - 1); });
+    text({x + 133, y, 100, 27},
+         timed(tool) ? tr2("Радиус ", "Radius ") + num(max(1, radius))
+                     : tr2("Кисть ", "Brush ") + num(radius * 2 + 1),
+         14, muted());
+    btn({x + 233, y, 36, 27}, "+", [this] { radius = min(32, max(timed(tool) ? 1 : 0, radius) + 1); });
+    if (timed(tool))
+        text({x + 274, y, 51, 27}, "○", 19, mint());
+    else
+        btn(
+            {x + 274, y, 51, 27}, shape ? "□" : "○", [this] { shape ^= 1; }, false,
+            tr2("Форма кисти", "Brush shape"), 19);
     btn({x + 330, y, 49, 27}, "↶", [this] { reverse(false); }, false, "Ctrl+Z", 19);
     btn({x + 384, y, 49, 27}, "↷", [this] { reverse(true); }, false, "Ctrl+Y", 19);
     if (tab == 2)

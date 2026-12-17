@@ -63,7 +63,7 @@ void Game::preferences(bool save) {
     for (int i = 0; i < 7; i++)
         get("key" + num(i), opt.keys[i]);
     opt.fps = clamp(opt.fps, 20, 240);
-    for (int i = 0; i <= Cleanse; i++) {
+    for (int i = 0; i <= Wildfire; i++) {
         bool v = starred.contains(i);
         get("star" + num(i), v);
         if (v)

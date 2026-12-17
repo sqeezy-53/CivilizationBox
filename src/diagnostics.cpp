@@ -80,6 +80,7 @@ int diagnostics(Game &a, QString dir) {
           "run time, build, govern");
     QTest::keyClick(&a, Qt::Key_S, Qt::ControlModifier);
     auto b = a.w.pack();
+    const auto villageSave = b;
     a.w.tick();
     a.load(1);
     check(a.w.pack() == b, "manual save and reload");
@@ -551,7 +552,8 @@ int diagnostics(Game &a, QString dir) {
         a.refresh();
     };
     power(Pop);
-    check(a.w.map[site].g == Fairy, "star meadow");
+    check(a.w.map[site].g == Hill && !a.w.map[site].plant, "blast crater");
+    power(Wildfire);
     power(Quake);
     check(a.w.map[site].g == Hill, "quake ridge");
     power(Whiteout);
@@ -577,7 +579,9 @@ int diagnostics(Game &a, QString dir) {
     power(WildBloom);
     check(a.w.map[site].f == 100 && a.w.map[site].plant == 8, "bloom");
     power(Prism);
-    check(a.w.map[site].g == Crystal && a.w.map[site].plant == 9, "crystal grove");
+    check(a.w.map[site].g == Crystal && a.w.map[site].plant == 9 && a.w.map[site].ore == Gems &&
+              a.w.map[site].qty >= 6,
+          "crystal grove with ore");
     World copy;
     check(copy.unpack(a.w.pack()) && copy.map == a.w.map && copy.log.back().arg == Prism,
           "powers round trip");
@@ -586,6 +590,128 @@ int diagnostics(Game &a, QString dir) {
     shot("magic-en");
     for (int k = 0; k < 11; k++)
         check(a.art.animals[k][0] != a.art.animals[k][0].flipped(Qt::Horizontal), "directional fauna art");
+    a.opt = SettingsData{};
+    check(!a.opt.activities, "activity labels off by default");
+    World cityDemo;
+    cityDemo.scenario(4);
+    for (int k = 0; k < 110; k++)
+        cityDemo.tick();
+    for (int kind : {Pop, Meteor, Caldera, Deluge, Quake, Drought, Wildfire, Whiteout}) {
+        World example;
+        if (kind == Pop)
+            check(example.unpack(villageSave), "reload player-built village");
+        else
+            example = cityDemo;
+        a.start(std::move(example));
+        a.rate = 0;
+        auto &home = a.w.towns.front();
+        int center = home.pos;
+        if (kind == Caldera)
+            center = a.w.offset(center, 3, 0);
+        if (kind == Wildfire)
+            center = home.houses.front().pos;
+        a.focus(center, kind == Pop ? 36 : 24);
+        a.zoom = a.target;
+        a.radius = kind == Pop ? 6 : 9;
+        a.tab = 9;
+        brush(kind);
+        check(a.tool == kind, "dock selects populated scenario tool");
+        int residents = home.count, buildings = home.houses.size();
+        if (kind == Pop || kind == Meteor)
+            shot("before-" + a.num(kind));
+        click(a.sw / 2, a.sh / 2);
+        check(!a.w.hazards.empty() && a.w.hazards.back().pos == center, "click lands at preview centre");
+        if (kind == Meteor)
+            check(home.count == residents && int(home.houses.size()) == buildings, "meteor delay");
+        int steps = kind == Pop ? 0 : kind == Caldera ? 18 : kind == Drought ? 25 : kind == Wildfire ? 5 : 7;
+        for (int k = 0; k < steps; k++)
+            a.w.tick();
+        a.refresh();
+        if (kind == Pop)
+            a.clock += .33;
+        else
+            a.toast.clear();
+        a.mouse = QPointF(0, 0);
+        int deaths = 0, broken = 0, food = 0;
+        for (auto &e : a.w.log)
+            if (e.pos == center && (e.arg & 15) == kind - Meteor) {
+                if (e.kind == Damage) {
+                    deaths += (e.arg >> 4) & 32767;
+                    broken += e.arg >> 19;
+                }
+                if (e.kind == CropLoss)
+                    food += e.arg >> 4;
+            }
+        std::cout << "impact " << kind << " residents " << residents << " -> " << home.count << " buildings "
+                  << buildings << " -> " << home.houses.size() << " deaths " << deaths << " destroyed "
+                  << broken << " food " << food << std::endl;
+        if (kind == Pop || kind == Meteor)
+            check(deaths > 0 && broken > 0 && home.count < residents && int(home.houses.size()) < buildings,
+                  "population and buildings lost");
+        if (kind == Caldera)
+            check(broken && deaths && a.w.map[center].g == Lava, "lava destroys neighbourhood");
+        if (kind == Deluge)
+            check(broken && a.w.map[center].water(), "flood washes away homes");
+        if (kind == Quake || kind == Wildfire)
+            check(broken, "physical structure destroyed");
+        if (kind == Drought || kind == Whiteout)
+            check(food > 0, "crop losses logged");
+        shot("town-" + a.num(kind));
+        if (kind == Pop) {
+            a.setPage(Journal);
+            shot("losses");
+        }
+        World reload;
+        check(reload.unpack(a.w.pack()) && reload.map == a.w.map &&
+                  reload.people.size() == a.w.people.size() &&
+                  reload.towns.front().houses.size() == home.houses.size(),
+              "damage survives load");
+        for (int k = 0; k < 90; k++)
+            reload.tick();
+        check(reload.valid() && reload.consistent() && reload.hazards.empty(),
+              "post disaster simulation stable");
+        auto &rebuilt = reload.towns.front();
+        std::cout << "after 90 ticks " << kind << " residents " << rebuilt.count << " buildings "
+                  << rebuilt.houses.size() << std::endl;
+        if (kind == Caldera)
+            check(rebuilt.count && reload.map[rebuilt.pos].land(), "plaza relocated off lava");
+        if (kind == Pop)
+            check(rebuilt.count && rebuilt.houses.size() > home.houses.size(),
+                  "village starts rebuilding after blast");
+        if (kind == Meteor) {
+            check(rebuilt.beds() > home.beds() && rebuilt.count > home.count,
+                  "survivors upgrade homes after meteor");
+            for (int k = 90; k < 720; k++)
+                reload.tick();
+            const auto &later = reload.towns.front();
+            std::cout << "after 720 ticks " << kind << " residents " << later.count << " buildings "
+                      << later.houses.size() << std::endl;
+            check(later.houses.size() > home.houses.size() && reload.valid() && reload.consistent(),
+                  "new construction after meteor");
+        }
+    }
+    World grove;
+    Config plain;
+    plain.size = 128;
+    plain.preset = 10;
+    grove.generate(plain);
+    grove.beasts.clear();
+    int oak = grove.at(64, 64);
+    grove.map[oak].plant = 4;
+    grove.map[oak].age = 60;
+    a.start(std::move(grove));
+    a.rate = 0;
+    a.opt.lights = false;
+    a.focus(oak, 40);
+    a.zoom = a.target;
+    auto crown = [&] { return a.grab(QRect(a.width() / 2 - 46, a.height() / 2 - 80, 92, 104)).toImage(); };
+    auto still = crown();
+    for (int j = 0; j < 8; j++) {
+        a.clock += .42;
+        check(still == crown(), "tree pixels stable with effects on");
+    }
+    a.w.map[oak].plant = 0;
+    check(still != crown(), "tree visible inside sampled region");
     return 0;
 }
 

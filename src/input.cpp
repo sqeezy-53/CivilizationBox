@@ -133,6 +133,7 @@ void Game::start(World &&world) {
     stroke.clear();
     particles.clear();
     pulse = -1;
+    blastStart.clear();
     facing.clear();
     animalLeft.clear();
     scenePoint = -1;
@@ -353,7 +354,22 @@ void Game::apply(int p) {
     }
     if (timed(tool)) {
         if (w.trigger(tool, p, max(1, radius))) {
-            toastMsg(toolName(tool) + (rate ? QString() : tr2(" · Пробел для запуска", " · Space to start")));
+            if (tool == Pop) {
+                blastStart.insert(p, clock);
+                for (auto it = w.log.rbegin(); it != w.log.rend() && it->day == w.day; ++it) {
+                    if (it->pos != p)
+                        continue;
+                    if (it->kind == Wonder)
+                        break;
+                    if (it->kind == Damage) {
+                        toastMsg(eventText(*it));
+                        sound(Pop);
+                        return;
+                    }
+                }
+            }
+            toastMsg(toolName(tool) +
+                     (rate || tool == Pop ? QString() : tr2(" · Пробел для запуска", " · Space to start")));
             sound(3);
         } else
             toastMsg(tr2("Слишком много событий", "Too many events"));
@@ -459,6 +475,8 @@ void Game::apply(int p) {
                 if (tool == Prism && u.land() && !u.road) {
                     terrainTile(u, Crystal);
                     u.plant = 9;
+                    u.qty = u.ore == Gems ? max(6, int(u.qty)) : 6;
+                    u.ore = Gems;
                 }
                 if (tool == WildBloom && u.land() && !u.road) {
                     u.f = 100;

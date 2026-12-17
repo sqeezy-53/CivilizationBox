@@ -23,9 +23,29 @@ void Game::phenomena() {
         }
         g->fillRect(QRectF(p.x() - 4 * s, p.y() - 14 * s, 8 * s, 2 * s), active ? gold() : rgb(0x241d35));
     }
+    for (auto &cell : w.temporary)
+        if (cell.kind == Wildfire) {
+            auto foot = screen(cell.pos);
+            if (!QRectF(-z, -z, sw + 2 * z, sh + 3 * z).contains(foot))
+                continue;
+            double unit = max(1., z / 7);
+            double height = unit * (4 + 2 * sin(clock * 9 + cell.pos));
+            square(foot, unit * 6, Color(111, 44, 32, 175));
+            square(foot - QPointF(0, height * .55), unit * 5, rgb(0xe74c25));
+            square(foot - QPointF(unit, height), unit * 3, rgb(0xff9a28));
+            square(foot - QPointF(0, unit), unit * 3, rgb(0xffed86));
+            if (opt.fx)
+                square(foot - QPointF(0, height + unit * 4), unit * 3, Color(55, 43, 61, 123));
+        }
+    blastStart.removeIf([&](auto it) { return clock - it.value() > 2; });
     for (auto &e : w.hazards) {
         auto p = screen(e.pos);
         double radius = (e.r + .5) * z, t = e.age + clamp(acc, 0., 1.), a = t - e.onset(), life = e.life();
+        if (e.kind == Pop) {
+            t = a = max(t, (clock - blastStart.value(e.pos, clock - 2)) * 8);
+            if (t >= life)
+                continue;
+        }
         if (!QRectF(-radius - 300, -radius - 300, sw + 2 * radius + 600, sh + 2 * radius + 600).contains(p))
             continue;
         double size = clamp(z * .16, 2., 10.);
@@ -34,7 +54,7 @@ void Game::phenomena() {
         g->setBrush(Qt::NoBrush);
         auto ring = [&](double r, Color col) {
             g->setPen(QPen(col, size * .65));
-            g->drawEllipse(p, r, r * .79);
+            g->drawEllipse(p, r, r);
         };
         if (a < 0) {
             ring(radius, Color(255, 244, 190, 185));
@@ -46,33 +66,27 @@ void Game::phenomena() {
                 square(head, size * 4, rgb(0xffbb39));
                 square(head, size * 2, Qt::white);
             }
-            if (e.kind == Pop) {
-                auto b = p + QPointF(0, -abs(a) * 24);
-                square(b, 8 * size, rgb(0x382456));
-                square(b, 7 * size, rgb(0x904ddb));
-                square(b, 5 * size, rgb(0xe292ff));
-                for (int j = -3; j <= 3; j++) {
-                    square(b + QPointF(size * j, 0), size, gold());
-                    square(b + QPointF(0, size * j), size, gold());
-                }
-            }
+            g->restore();
+            continue;
+        }
+        if (e.kind == Wildfire) {
             g->restore();
             continue;
         }
         if (e.kind == Pop || e.kind == Meteor) {
-            bool star = e.kind == Pop;
-            ring(radius * min(1.3, a * .35), star ? mint() : gold());
+            bool blast = e.kind == Pop;
+            ring(radius * min(1.3, a * .35), blast ? rgb(0xff8634) : gold());
             if (a < 1.6 && opt.fx) {
                 g->setPen(Qt::NoPen);
-                g->setBrush(Color(255, 244, 206, int(190 - 110 * a)));
+                g->setBrush(Color(255, 244, 206, int(95 - 56 * a)));
                 g->drawEllipse(p, radius * .85, radius * .85);
             }
             for (int j = 0; j < (opt.fx ? 60 : 12); ++j) {
                 double k = j * 2.4, r = radius * (.36 + (j % 8) * .1) * min(1., a * .49);
                 auto b = p + QPointF(cos(k) * r, sin(k) * r * .76 - size * a * (1 + j % 4) * .5);
                 square(b, size * (1 + j % 5),
-                       star ? Color(180, 113 + j * 2, 248, 172) : Color(99, 76, 81, 151));
-                square(b, size, star ? mint() : gold());
+                       blast ? Color(185, 75 + j * 2, 48, 172) : Color(99, 76, 81, 151));
+                square(b, size, blast ? rgb(0xff8634) : gold());
             }
         } else if (e.kind == Caldera) {
             for (int i = 0; i < 22; i++) {

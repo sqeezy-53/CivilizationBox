@@ -130,9 +130,15 @@ void World::citizens() {
                 }
             }
         }
-        a.mood =
-            clamp(99 - a.hunger / 2 - t.unrest / 2 + (t.b[Temple] + t.b[Garden]) * 5 - (a.home < 0 ? 15 : 0),
-                  0, 100);
+        a.mood = clamp(
+            99 - a.hunger / 2 - t.unrest / 2 -
+                (map[a.pos].g == Desert && map[a.pos].m == 0 && !hazards.empty() &&
+                         std::any_of(hazards.begin(), hazards.end(),
+                                     [&](auto &h) { return h.kind == Drought && dist(a.pos, h.pos) <= h.r; })
+                     ? 12
+                     : 0) +
+                (t.b[Temple] + t.b[Garden]) * 5 - (a.home < 0 ? 15 : 0),
+            0, 100);
         if (a.mate) {
             auto *m = person(a.mate);
             if (!m || m->mate != a.id || m->town != a.town)
@@ -315,6 +321,10 @@ void World::citizens() {
             }
         }
     }
+    people.insert(people.end(), children.begin(), children.end());
+    reap();
+}
+void World::reap() {
     std::erase_if(people, [&](auto &a) {
         if (a.hp > 0)
             return false;
@@ -330,7 +340,6 @@ void World::citizens() {
         dead.erase(dead.begin(), dead.begin() + 5000);
         familyIndex.clear();
     }
-    people.insert(people.end(), children.begin(), children.end());
     census();
     for (auto &a : people)
         if (a.mate && !person(a.mate))

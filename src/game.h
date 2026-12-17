@@ -122,6 +122,7 @@ struct Game : QWidget {
     bool cinema = false;
     int scenePoint = -1, pulse = -1, power = 0, pulseRadius = 0;
     double pulseTime = 0;
+    QHash<int, double> blastStart;
     QHash<int, bool> animalLeft;
     double cut = 0;
     int scene = 0;

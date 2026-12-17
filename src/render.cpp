@@ -172,8 +172,7 @@ void Game::render() {
                     double scale = (t.plant < 3 || t.plant > 6) ? .92 : 1.55;
                     if (t.age < 14)
                         scale *= .64;
-                    if (z > 12)
-                        pt.rx() += sin(clock * 1.4 + p) * .04 * z;
+
                     stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
                 } else if (t.qty && z > 8) {
                     if (t.ore == Gems)
@@ -336,7 +335,13 @@ void Game::render() {
                             : (timed(tool) ? max(1, radius) : radius) * 2 + 1) *
                        z;
             g->setPen(QPen(QColor(246, 255, 220, 216), 1.6));
-            g->setBrush(Color(237, 236, 136, 35));
+            g->setBrush(timed(tool) ? Color(248, 94, 34, 48) : Color(237, 236, 136, 35));
+            if (timed(tool)) {
+                g->drawLine(pt - QPointF(5, 0), pt + QPointF(5, 0));
+                g->drawLine(pt - QPointF(0, 5), pt + QPointF(0, 5));
+                if (tool == Quake)
+                    g->drawLine(pt - QPointF(.22 * d, .44 * d), pt + QPointF(.22 * d, .44 * d));
+            }
             if ((!shape || timed(tool)) && d > z)
                 g->drawEllipse(pt, d / 2, d / 2);
             else

@@ -481,5 +481,91 @@ int main(int argc, char **argv) {
     for (int tick = 0; tick < 18; tick++)
         back.tick();
     check(back.returning.empty(), "return to civilian tasks");
+    World field;
+    Config plainTest;
+    plainTest.size = 128;
+    plainTest.preset = 10;
+    field.generate(plainTest);
+    field.beasts.clear();
+    int origin = field.at(64, 64);
+    for (int dx = -12; dx <= 12; dx++)
+        for (int dy = -12; dy <= 12; dy++)
+            field.map[field.offset(origin, dx, dy)] = {Plain, 60, 55, 50, 80};
+    field.found(origin, 0, 6);
+    auto &estate = field.towns.front();
+    for (auto [dx, type] : {std::pair{1, House}, {3, Store}, {5, Farm}, {9, House}}) {
+        estate.houses.push_back({origin + dx, type});
+        estate.b[type]++;
+        field.map[origin + dx].road = 3;
+    }
+    field.map[origin + 2].plant = 4;
+    field.map[origin + 4].road = 1;
+    estate.b[Road] = 1;
+    field.animal(origin, 0);
+    field.assignBuildings();
+    for (int j = 0; j < 6; j++)
+        field.people[j].pos = field.people[j].prev = origin + array<int, 6>{0, 2, 6, 6, 7, 8}[j];
+    field.people[5].home = 3;
+    field.assignBuildings();
+    World explosion = field;
+    explosion.controlled = explosion.people[0].id;
+    check(explosion.trigger(Pop, origin, 2) && !explosion.controlled && explosion.people.size() == 5 &&
+              explosion.people.front().hp == 52 && explosion.beasts.empty(),
+          "instant blast centre, injured rim, wildlife and control");
+    check(explosion.towns[0].b[House] == 1 && explosion.people.back().home == 2 &&
+              explosion.map[origin + 1].road == 0 && explosion.map[origin + 3].road == 3,
+          "house index remap and outside radius intact");
+    World paused;
+    check(paused.unpack(explosion.pack()), "paused blast save");
+    paused.day++;
+    paused.advanceHazards();
+    check(paused.people.front().hp == 52 && paused.people.size() == 5, "no replay of instant damage");
+    World ashes = field;
+    ashes.trigger(Wildfire, origin + 1, 7);
+    auto wave = [](World &v, int steps) {
+        while (steps--) {
+            v.day++;
+            v.advanceHazards();
+        }
+    };
+    wave(ashes, 2);
+    check(ashes.map[origin + 2].plant == 0 && ashes.towns[0].b[Store] == 1, "fire starts at house and tree");
+    World resumeFire;
+    check(resumeFire.unpack(ashes.pack()), "save while fire advancing");
+    wave(ashes, 2);
+    wave(resumeFire, 2);
+    check(ashes.towns[0].b[Store] == 0 && ashes.towns[0].stock[Wood] == estate.stock[Wood] / 2 &&
+              ashes.towns[0].b[Farm] == 1 && ashes.map == resumeFire.map && resumeFire.towns[0].b[Store] == 0,
+          "fire reaches store, consumes goods, stops at road after reload");
+    ashes.clearHazards(origin + 1, 8);
+    check(ashes.temporary.empty() && ashes.hazards.empty() && ashes.map[origin + 3].road == 0,
+          "extinguish without resurrection");
+    World waters = field;
+    waters.map[origin + 9].h = 85;
+    waters.trigger(Deluge, origin, 10);
+    wave(waters, 9);
+    check(!waters.map[origin + 4].walk() && !waters.towns[0].b[Farm] && waters.map[origin + 9].road == 3,
+          "flood blocks road, removes farm and spares high ground");
+    wave(waters, 30);
+    check(waters.map[origin + 4].walk() && !waters.map[origin + 4].road && !waters.map[origin + 5].road &&
+              waters.towns[0].stock[Food] < estate.stock[Food],
+          "drainage restores ground without undoing losses");
+    World dryLand = field;
+    dryLand.trigger(Drought, origin, 8);
+    wave(dryLand, 1);
+    check(dryLand.towns[0].stock == estate.stock, "no immediate drought losses");
+    wave(dryLand, 10);
+    int reserve = dryLand.towns[0].stock[Food];
+    wave(dryLand, 16);
+    check(dryLand.towns[0].stock[Food] < reserve && reserve < estate.stock[Food] &&
+              dryLand.people.front().mood < 80 && dryLand.towns[0].b[Farm],
+          "drought drains food over time, lowers morale and preserves buildings");
+    World razed;
+    razed.scenario(4);
+    int capital = razed.towns[0].pos;
+    razed.trigger(Pop, capital, 32);
+    World emptyCity;
+    check(!razed.towns[0].count && !razed.towns[0].state && emptyCity.unpack(razed.pack()),
+          "capital wiped out remains loadable");
     cout << checks << " checks\n";
 }

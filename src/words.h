@@ -49,8 +49,8 @@ QString Game::climate() const {
     return word("Ясно|Дождь|Снег|Засуха|Ливень|Сияние", "Clear|Rain|Snow|Drought|Downpour|Aurora", w.weather);
 }
 QString Game::toolName(int i) const {
-    if (i >= Pop && i <= Cleanse)
-        return word("Бомба|Разлом|Буран|Очистка", "Star pop|Quake|Blizzard|Restore", i - Pop);
+    if (i >= Pop && i <= Wildfire)
+        return word("Бомба|Разлом|Буран|Очистка|Пожар", "Bomb|Quake|Blizzard|Restore|Fire", i - Pop);
     if (i >= Meteor && i <= Island)
         return word("Метеор|Вулкан|Потоп|Засуха|Цветение|Призма|Остров",
                     "Meteor|Volcano|Flood|Drought|Bloom|Prism|Island", i - Meteor);
@@ -84,8 +84,14 @@ QString Game::eventText(const Event &e) const {
             if (c.end == e.day && c.a == e.town && c.b == e.arg)
                 return party(j, 0) + " / " + party(j, 1) + "   ·   " + settlement(j);
         }
+    if (e.kind == Damage)
+        return toolName(Meteor + (e.arg & 15)) + tr2(" · погибло ", " · deaths ") +
+               num((e.arg >> 4) & 32767) + tr2(" · разрушено ", " · buildings lost ") + num(e.arg >> 19);
+    if (e.kind == CropLoss)
+        return toolName(Meteor + (e.arg & 15)) + tr2(" · потеря продовольствия −", " · food lost −") +
+               num(e.arg >> 4);
     if (e.kind == Wonder)
-        return e.arg >= Meteor && e.arg <= Cleanse ? toolName(e.arg) : tr2("Чудо", "Wonder");
+        return e.arg >= Meteor && e.arg <= Wildfire ? toolName(e.arg) : tr2("Чудо", "Wonder");
     QString name = e.town >= 0 ? w.towns[e.town].name : "";
     QString x =
         word("Основано поселение|Возникло королевство|Смена правителя|Открытие|Союз|Спор за "

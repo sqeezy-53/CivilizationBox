@@ -303,7 +303,9 @@ void World::build(int i) {
         t.plan = k;
     }
     int k = t.plan, p = t.site;
-    if (!map[p].land() || map[p].road == 3) {
+    if (!map[p].land() || map[p].road == 3 || std::any_of(temporary.begin(), temporary.end(), [&](auto &e) {
+            return e.kind == Wildfire && e.pos == p;
+        })) {
         t.plan = t.site = -1;
         return;
     }

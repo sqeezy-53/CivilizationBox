@@ -633,8 +633,10 @@ void Game::journal() {
         setPage(Council);
     });
     btn({x + 439, y, 263, 37},
-        eventFilter < 0 ? tr2("Все события  ›", "All events  ›")
-                        : eventText({0, eventFilter, -1, -1, 0}) + "  ›",
+        eventFilter < 0           ? tr2("Все события  ›", "All events  ›")
+        : eventFilter == Damage   ? tr2("Потери  ›", "Losses  ›")
+        : eventFilter == CropLoss ? tr2("Запасы  ›", "Supplies  ›")
+                                  : eventText({0, eventFilter, -1, -1, 0}) + "  ›",
         [this] {
             eventFilter = eventFilter + 1 == EventCount ? -1 : eventFilter + 1;
             scroll = 0;
