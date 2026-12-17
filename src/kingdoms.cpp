@@ -263,7 +263,7 @@ void World::regroup() {
     for (int i = 0; i < int(wars.size()); i++)
         if (wars[i].end < 0)
             for (int j = 0; j < 16; j++)
-                if (wars[i].ids[j])
+                if (wars[i].ids[j] && person(wars[i].ids[j]))
                     delegates.insert(wars[i].ids[j], i * 16 + j);
     for (int i = int(wars.size()) - 1; i >= 0 && wars[i].start >= day - 180; i--) {
         auto &c = wars[i];
