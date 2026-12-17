@@ -138,6 +138,8 @@ struct Config {
 };
 struct Tile {
     u8 g = Ocean, h = 0, t = 0, m = 0, f = 0, plant = 0, age = 0, ore = 0, qty = 0, road = 0;
+    bool tree() const { return plant >= 3 && plant <= 6 && !road; }
+    bool walk() const { return land() && road != 3 && !tree(); }
     bool water() const { return g <= Lake; }
     bool land() const { return (!water() && g != Peak && g != Lava) || road == 2; }
     bool operator==(const Tile &) const = default;
@@ -146,7 +148,7 @@ struct Person {
     int id = 0, pos = 0, prev = 0, town = -1, race = 0, born = 0, pa = 0, pb = 0, family = 0, mate = 0,
         gen = 1, home = -1, job = Child, trait = 0, gift = 0, skill = 0, hp = 100, energy = 100, hunger = 0,
         mood = 80, act = Working, goal = -1, cargo = 0, amount = 0, moved = -1, appointed = -1, blocked = 0,
-        avoid = -1, last = -1, taskEnd = 0;
+        avoid = -1, last = -1, taskEnd = 0, workplace = -1, inside = 0, commute = 0;
 };
 struct Ancestor {
     int id, race, pa, pb, family, born, died, gen;
@@ -156,6 +158,29 @@ struct Beast {
 };
 struct HouseData {
     int pos, kind, level = 1;
+    int capacity() const { return kind == House ? 7 * level : 0; }
+    int profession() const {
+        switch (kind) {
+        case Farm:
+            return Farmer;
+        case Port:
+            return Fisher;
+        case Workshop:
+            return Maker;
+        case Market:
+            return Trader;
+        case Library:
+        case School:
+            return Scholar;
+        case Hospital:
+            return Doctor;
+        case Palace:
+            return King;
+        default:
+            return -1;
+        }
+    }
+    int jobs() const { return profession() < 0 ? 0 : kind == Palace ? 1 : level * (kind == Farm ? 6 : 3); }
 };
 using Stock = array<int, Resources>;
 struct Town {
@@ -165,6 +190,10 @@ struct Town {
     Stock stock{}, made{}, used{};
     array<int, Buildings> b{};
     vector<HouseData> houses;
+    vector<int> residents, workers;
+    vector<int> vacancies;
+    array<vector<int>, Child> openings;
+    int homeless = 0;
     QString name, title;
     int tint = -1, crest = 0, recovery = 0, imports = 0, exports = 0, flour = 0, bricks = 0;
     int epoch() const { return min(6, (std::popcount(unsigned(tech)) * 6 + 4) / 10); }
@@ -215,8 +244,8 @@ struct Pact {
 };
 struct Campaign {
     int a, b, start, reason, end = -1, score = 0, expense = 0, province = -1, winner = -1;
-    int grove=-1;
-    array<int,16> ids{}, homes{}, posts{};
+    int grove = -1;
+    array<int, 16> ids{}, homes{}, posts{};
 };
 struct Reign {
     int city, id, family, start, end = -1;
@@ -226,10 +255,12 @@ struct World {
     vector<Pact> deals;
     vector<Campaign> wars;
     vector<int> accords;
-    QHash<int,int> delegates;
+    QHash<int, int> delegates;
     void gather(Campaign &c);
     void regroup();
-    bool agreement(int a,int b)const{return std::find(accords.begin(),accords.end(),min(a,b)*512+max(a,b))!=accords.end();}
+    bool agreement(int a, int b) const {
+        return std::find(accords.begin(), accords.end(), min(a, b) * 512 + max(a, b)) != accords.end();
+    }
     vector<Reign> crowns;
     int revision = 0;
     bool sovereign(int i) const {
@@ -297,6 +328,7 @@ struct World {
     void tick();
     void ecology();
     void census();
+    void assignBuildings();
     void citizens();
     void economy();
     void politics();

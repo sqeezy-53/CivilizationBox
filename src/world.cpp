@@ -307,7 +307,7 @@ vector<int> World::path(int a, int b, bool sea, int limit, bool pedestrian) cons
             int j = p + d;
             if (j < 0 || j >= n * n || dist(p, j) > 1 || prev.contains(j))
                 continue;
-            if (pedestrian && (!map[j].land() || map[j].road == 3))
+            if (pedestrian && !map[j].walk())
                 continue;
             if (j != b && !(sea ? map[j].water() : map[j].land()))
                 continue;

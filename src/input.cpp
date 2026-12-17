@@ -485,7 +485,7 @@ void Game::reconcile() {
                 w.map[h.pos].road = 3;
                 w.mark(h.pos);
             }
-    territory();
+    w.assignBuildings();territory();
 }
 void Game::finishStroke() {
     painting = false;
@@ -778,12 +778,12 @@ void Game::walkTo(int dest) {
     if (!a || dest < 0)
         return;
     route.clear();
-    if (w.map[dest].road == 3) {
+    if (!w.map[dest].walk()) {
         int door = -1, nearest = INT_MAX;
         for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++) {
                 int p = w.offset(dest, dx, dy);
-                if (p < 0 || !w.map[p].land() || w.map[p].road == 3)
+                if (p < 0 || !w.map[p].walk())
                     continue;
                 int d = w.dist(p, a->pos);
                 if (d < nearest) {

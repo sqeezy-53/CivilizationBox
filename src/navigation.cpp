@@ -11,7 +11,7 @@ void World::beginTraffic() {
         traffic[p] = 0;
     trafficCells.clear();
     for (auto &a : people)
-        if (!traffic[a.pos]++)
+        if (!a.inside && !traffic[a.pos]++)
             trafficCells.push_back(a.pos);
 }
 int World::approach(Person &a, int dest, int reach) {
@@ -23,7 +23,7 @@ int World::approach(Person &a, int dest, int reach) {
         int dx = abs(nx - tx), dy = abs(ny - ty);
         return max(dx, dy) * 10 + min(dx, dy) * 4;
     };
-    auto open = [&](int j) { return j >= 0 && map[j].land() && map[j].road != 3; };
+    auto open = [&](int j) { return j >= 0 && map[j].walk(); };
     int base = length(x, y), best = p, minimum = base + 24;
     // Prefer streets, discourage traffic through a packed plaza and avoid cutting corners.
     for (int dir = 0; dir < 8; dir++) {
@@ -96,7 +96,7 @@ int World::arrival(int p, int id, int radius) {
     for (int k = 0; k < 32; k++) {
         U v = hash32(U(id) * 37 + k);
         int q = offset(p, int(v % (2 * radius + 1)) - radius, int((v >> 12) % (2 * radius + 1)) - radius);
-        if (q < 0 || !map[q].land() || map[q].road == 3)
+        if (q < 0 || !map[q].walk())
             continue;
         int load = traffic.empty() ? 0 : traffic[q];
         if (load < low) {

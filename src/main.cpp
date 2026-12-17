@@ -172,7 +172,7 @@ void Game::step(double dt) {
                     j = route.back();
                     route.pop_back();
                 }
-                auto open = [this](int p) { return p >= 0 && w.map[p].land() && w.map[p].road != 3; };
+                auto open = [this](int p) { return p >= 0 && w.map[p].walk(); };
                 if (open(j) && w.dist(a->pos, j) == 1 &&
                     (!dx || !dy || open(w.offset(a->pos, dx, 0)) || open(w.offset(a->pos, 0, dy)))) {
                     controlPrev = a->pos;

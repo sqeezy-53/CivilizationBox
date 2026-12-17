@@ -69,14 +69,19 @@ void World::finish(Campaign &c, bool settle) {
     if (c.end >= 0)
         return;
     c.end = day;
-    for(int j=0;j<16;j++)if(int id=c.ids[j]){
-        delegates.remove(id);
-        if(auto *p=person(id)){
-            int dest=c.homes[j];
-            if(!map[dest].land()||map[dest].road==3)dest=arrival(towns[p->town].pos,id,4);
-            p->prev=p->pos=dest;p->act=Resting;p->goal=-1;p->blocked=p->taskEnd=0;
+    for (int j = 0; j < 16; j++)
+        if (int id = c.ids[j]) {
+            delegates.remove(id);
+            if (auto *p = person(id)) {
+                int dest = c.homes[j];
+                if (!map[dest].walk())
+                    dest = p->town >= 0 ? arrival(towns[p->town].pos, id, 4) : p->pos;
+                p->prev = p->pos = dest;
+                p->act = Resting;
+                p->goal = -1;
+                p->blocked = p->taskEnd = 0;
+            }
         }
-    }
     auto &p = pact(c.a, c.b);
     p.score = 12;
     p.until = day + Year * 3;
@@ -127,8 +132,9 @@ bool World::command(int a, int b, int action, int cause) {
         if (wars.size() >= 4096)
             return false;
         wars.push_back({a, b, day, cause});
-        gather(wars.back());regroup();
-        std::erase(accords,min(a,b)*512+max(a,b));
+        gather(wars.back());
+        regroup();
+        std::erase(accords, min(a, b) * 512 + max(a, b));
         p.score = -85;
         event(WarStarted, a, b);
     } else if (action == Union) {
@@ -172,8 +178,11 @@ void World::council() {
                 t.unrest = min(100, t.unrest + 9);
                 t.labor = max(0, t.labor - 4);
             }
-            int delta=strength(c.a)-strength(c.b);
-            for(int j=0;j<16;j++)if(auto *p=person(c.ids[j]))if(dist(p->pos,c.posts[j])<=1&&p->energy>25)delta+=(j<8?2:-2);
+            int delta = strength(c.a) - strength(c.b);
+            for (int j = 0; j < 16; j++)
+                if (auto *p = person(c.ids[j]))
+                    if (dist(p->pos, c.posts[j]) <= 1 && p->energy > 25)
+                        delta += (j < 8 ? 2 : -2);
             c.score += clamp(delta / 9 + rnd(5) - 2, -5, 5);
             if (day - c.start >= 120 ||
                 (day - c.start >= 48 && (abs(c.score) >= 14 || towns[c.a].crisis || towns[c.b].crisis)))
@@ -247,39 +256,67 @@ vector<int> World::atlas() const {
         }
     return owner;
 }
-void World::regroup(){
- delegates.clear();
- for(int i=0;i<int(wars.size());i++)if(wars[i].end<0)for(int j=0;j<16;j++)if(wars[i].ids[j])delegates.insert(wars[i].ids[j],i*16+j);
+void World::regroup() {
+    delegates.clear();
+    for (int i = 0; i < int(wars.size()); i++)
+        if (wars[i].end < 0)
+            for (int j = 0; j < 16; j++)
+                if (wars[i].ids[j])
+                    delegates.insert(wars[i].ids[j], i * 16 + j);
 }
-void World::gather(Campaign &c){
- int origin=towns[c.a].pos,best=-1;
- auto open=[&](int p){return p>=0&&map[p].land()&&!map[p].road;};
- for(int k=0;k<256;k++){
- U h=hash32(origin+k);int p=offset(origin,int(h%41)-20,int(h/41%41)-20);
- if(!open(p))continue;
- int score=0;
- for(int y=-4;y<=4;y++)for(int x=-9;x<=9;x++){
- int q=offset(p,x,y);if(open(q))score+=map[q].plant?2:3;
- }
- if(score>best){best=score;c.grove=p;}
- if(score>445)break;
- }
- if(c.grove<0)c.grove=origin;
- QSet<int> taken;
- auto slot=[&](int x,int y){
- for(int d=0;d<6;d++)for(int v=-d;v<=d;v++)for(int u=-d;u<=d;u++){
- int p=offset(c.grove,x+u,y+v);
- if(open(p)&&!taken.contains(p)){taken.insert(p);return p;}}
- return c.grove;
- };
- for(int side:{0,1}){
- int idx=side*8,sign=side?1:-1;
- for(auto &a:people){
- if(a.town!=(side?c.b:c.a)||a.id==controlled||a.job==King||a.job==Child||a.amount||delegates.contains(a.id))continue;
- int j=idx%8,y=(j%4)*2-3;
- c.ids[idx]=a.id;c.homes[idx]=a.pos;c.posts[idx]=slot(sign*(2+j/4*2),y);
- a.pos=a.prev=slot(sign*(7+j/4*2),y);a.goal=c.posts[idx];a.act=Resting;
- if(++idx==(side+1)*8)break;
- }
- }
+void World::gather(Campaign &c) {
+    int origin = towns[c.a].pos, best = -1;
+    auto open = [&](int p) { return p >= 0 && map[p].walk() && !map[p].road; };
+    for (int k = 0; k < 256; k++) {
+        U h = hash32(origin + k);
+        int p = offset(origin, int(h % 41) - 20, int(h / 41 % 41) - 20);
+        if (!open(p))
+            continue;
+        int score = 0;
+        for (int y = -4; y <= 4; y++)
+            for (int x = -9; x <= 9; x++) {
+                int q = offset(p, x, y);
+                if (open(q))
+                    score += map[q].plant ? 2 : 3;
+            }
+        if (score > best) {
+            best = score;
+            c.grove = p;
+        }
+        if (score > 445)
+            break;
+    }
+    if (c.grove < 0)
+        c.grove = origin;
+    QSet<int> taken;
+    auto slot = [&](int x, int y) {
+        for (int d = 0; d < 6; d++)
+            for (int v = -d; v <= d; v++)
+                for (int u = -d; u <= d; u++) {
+                    int p = offset(c.grove, x + u, y + v);
+                    if (open(p) && !taken.contains(p)) {
+                        taken.insert(p);
+                        return p;
+                    }
+                }
+        return c.grove;
+    };
+    for (int side : {0, 1}) {
+        int idx = side * 8, sign = side ? 1 : -1;
+        for (auto &a : people) {
+            if (a.town != (side ? c.b : c.a) || a.id == controlled || a.job == King || a.job == Child ||
+                a.amount || delegates.contains(a.id))
+                continue;
+            int j = idx % 8, y = (j % 4) * 2 - 3;
+            c.ids[idx] = a.id;
+            c.homes[idx] = a.pos;
+            c.posts[idx] = slot(sign * (2 + j / 4 * 2), y);
+            a.pos = a.prev = slot(sign * (7 + j / 4 * 2), y);
+            a.inside = a.commute = 0;
+            a.goal = c.posts[idx];
+            a.act = Resting;
+            if (++idx == (side + 1) * 8)
+                break;
+        }
+    }
 }

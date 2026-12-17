@@ -54,16 +54,12 @@ void World::work(Person &a, Town &t) {
         }
         if (a.job == Builder && t.site >= 0)
             a.goal = t.site;
-        int facility = array<int, 12>{Farm,   -1, -1,      -1,       Port, Workshop,
-                                      Market, -1, Library, Hospital, -1,   Palace}[a.job];
-        if (facility >= 0 && (a.job != Farmer || rnd(4) != 0)) {
-            int choices = 0;
-            for (auto &h : t.houses)
-                if (h.kind == facility && !rnd(++choices))
-                    a.goal = h.pos;
-        }
+        if (a.workplace >= 0 && a.workplace < int(t.houses.size()) &&
+            t.houses[a.workplace].profession() == a.job && t.houses[a.workplace].pos != a.avoid &&
+            (a.job != Farmer || rnd(4) != 0))
+            a.goal = t.houses[a.workplace].pos;
     }
-    int reach = map[a.goal].road == 3 || a.goal == t.site ? 1 : 0;
+    int reach = map[a.goal].tree() || map[a.goal].road == 3 || a.goal == t.site ? 1 : 0;
     if (dist(a.pos, a.goal) > reach) {
         a.pos = approach(a, a.goal, reach);
         if (a.pos == a.prev || a.pos == a.last)
@@ -88,8 +84,9 @@ void World::work(Person &a, Town &t) {
     if (day + 1 < a.taskEnd)
         return;
     a.taskEnd = 0;
+    int resource = a.goal;
     a.goal = -1;
-    auto &u = map[a.pos];
+    auto &u = map[resource];
     int power = 1 + (a.trait == 1 || a.trait == 8 || a.gift || a.skill > 75 || t.stock[Tools] > 10 ||
                      (a.trait == 10 && !rnd(3)));
     if (a.trait == 2 && !rnd(3))
@@ -120,11 +117,11 @@ void World::work(Person &a, Town &t) {
         if (u.plant >= 2 && u.age >= 15) {
             carry(Wood, 4 + power + t.b[Mill] * 2);
             u.plant = 0;
-            mark(a.pos);
+            mark(resource);
         } else if (!rnd(3) && rules[Spread] && u.f > 10 && !u.road) {
             u.plant = 3;
             u.age = 0;
-            mark(a.pos);
+            mark(resource);
         }
         break;
     case Miner:
@@ -132,11 +129,11 @@ void World::work(Person &a, Town &t) {
             int q = min<int>(u.qty, power + (t.race == 2 ? 3 : 1) + t.b[Mine]);
             u.qty -= q;
             carry(u.ore, q);
-            mark(a.pos);
+            mark(resource);
         } else if (u.h > 53 && !rnd(3)) {
             u.h--;
             carry(Stone, 2 + t.b[Mine]);
-            mark(a.pos);
+            mark(resource);
         }
         break;
     case Builder:
@@ -166,11 +163,11 @@ void World::work(Person &a, Town &t) {
         if (u.plant == 6 || u.plant == 7) {
             carry(Food, 2);
             u.plant = 0;
-            mark(a.pos);
+            mark(resource);
         } else if (u.g >= Fairy && u.plant) {
             carry(Mana, 1);
             u.plant = 0;
-            mark(a.pos);
+            mark(resource);
         }
         break;
     case Scholar:
@@ -244,7 +241,8 @@ void World::build(int i) {
         for (int x = -radius; x <= radius; x++)
             for (int y = -radius; y <= radius; y++) {
                 int p = offset(t.pos, x, y);
-                if (p < 0 || !map[p].land() || map[p].road || (!x && !y) || (!traffic.empty() && traffic[p]))
+                if (p < 0 || !map[p].land() || map[p].road || map[p].tree() || (!x && !y) ||
+                    (!traffic.empty() && traffic[p]))
                     continue;
                 int d = dist(t.pos, p);
                 if (k == Port) {
@@ -299,7 +297,7 @@ void World::build(int i) {
         t.plan = t.site = -1;
         return;
     }
-    if (!traffic.empty() && traffic[p]) {
+    if (map[p].tree() || (!traffic.empty() && traffic[p])) {
         t.plan = t.site = -1;
         return;
     }
@@ -511,14 +509,15 @@ void World::settle(int i) {
         towns[dest].realm = r;
         int count = 0;
         for (auto &a : people)
-            if (a.town == i && !delegates.contains(a.id)&& a.job != King && a.job != Child) {
+            if (a.town == i && !delegates.contains(a.id) && a.job != King && a.job != Child) {
                 if (a.mate)
                     if (auto *m = person(a.mate))
                         m->mate = 0;
                 a.town = dest;
                 a.moved = day;
                 a.pos = a.prev = arrival(j, a.id, 2);
-                a.goal = a.home = -1;
+                a.goal = a.workplace = a.home = -1;
+                a.inside = a.commute = 0;
                 a.mate = 0;
                 if (++count == 10)
                     break;
@@ -569,7 +568,7 @@ void World::trade(Link &l) {
     }
     if (relation == Truce)
         l.relation = max(0, l.relation);
-    if (relation == Allied||agreement(a.realm,b.realm))
+    if (relation == Allied || agreement(a.realm, b.realm))
         l.relation = max(70, l.relation);
     int old = l.relation;
     bool tension =
@@ -647,12 +646,13 @@ void World::politics() {
                         continue;
                     int emigrants = 0;
                     for (auto &a : people)
-                        if (a.town == i && !delegates.contains(a.id)&& a.job != King && (a.hunger > 35 || origin.unrest >= 55) &&
-                            a.job != Child) {
+                        if (a.town == i && !delegates.contains(a.id) && a.job != King &&
+                            (a.hunger > 35 || origin.unrest >= 55) && a.job != Child) {
                             a.town = j;
                             a.moved = day;
                             a.prev = a.pos = arrival(dest.pos, a.id, 3);
-                            a.goal = a.home = -1;
+                            a.goal = a.workplace = a.home = -1;
+                            a.inside = a.commute = 0;
                             if (a.mate) {
                                 if (auto *m = person(a.mate))
                                     m->mate = 0;

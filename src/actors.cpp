@@ -88,11 +88,14 @@ void Game::actors() {
         }
     if (z > 2)
         for (auto &a : w.people) {
-            if(!w.delegates.isEmpty()&&w.delegates.contains(a.id)) continue;
+            if (a.inside)
+                continue;
+            if (!w.delegates.isEmpty() && w.delegates.contains(a.id))
+                continue;
             auto p = residentPoint(a);
             if (!visible(p, 2 * z))
                 continue;
-            double scale = a.job == Child ? .74 : .99;
+            double scale = a.job == Child ? .56 : .78;
             queue.push_back({p, &a, nullptr, max(5., z * scale), -1});
         }
     std::stable_sort(queue.begin(), queue.end(), [](auto &a, auto &b) { return a.pt.y() < b.pt.y(); });

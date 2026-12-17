@@ -51,7 +51,8 @@ int main(int argc, char **argv) {
             w = std::move(z);
         }
         peak = max(peak, int(w.people.size()));
-        if (y == 10 || y == 100 || y == 500 || y == 1000 || y == years) {
+        if (y == 10 || y == 100 || y == 500 || y == 1000 || y == 2600 || y == years) {
+            int houses=0, upgraded=0, housed=0, jobs=0, indoors=0, epoch=0; for(auto &t:w.towns){epoch=max(epoch,t.epoch());for(auto &h:t.houses){houses++;upgraded+=h.level>1;}} for(auto &a:w.people){housed+=a.home>=0;jobs+=a.workplace>=0;indoors+=a.inside;} std::cout<<" buildings "<<houses<<" upgraded "<<upgraded<<" housed "<<housed<<" jobs "<<jobs<<" inside "<<indoors<<" topEpoch "<<epoch;
             int states = 0, poor = 0, changed = 0, allies = 0;
             for (auto &t : w.towns) {
                 states += t.state;

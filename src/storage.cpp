@@ -4,7 +4,7 @@ namespace {
 struct Archive {
     QByteArray buf;
     qsizetype pos = 0;
-    bool modern = true, living=true;
+    bool modern = true, living = true, housing = true;
     bool read = false, ok = true, legacy = false;
     void bytes(void *p, qsizetype n) {
         if (!ok)
@@ -66,15 +66,25 @@ struct Archive {
         for (auto &r : w.rules)
             field(r);
         list(w.map, 2048 * 2048);
-        if (modern)
+        if (housing)
             list(w.people, 50000);
         else {
-            constexpr int length = offsetof(Person, blocked);
-            vector<array<char, length>> raw;
-            list(raw, 50000);
-            w.people.resize(raw.size());
-            for (size_t i = 0; i < raw.size(); i++)
-                memcpy(static_cast<void *>(&w.people[i]), raw[i].data(), length);
+            if (modern) {
+                constexpr int length = offsetof(Person, workplace);
+                static_assert(length == 120);
+                vector<array<char, length>> raw;
+                list(raw, 50000);
+                w.people.resize(raw.size());
+                for (size_t i = 0; i < raw.size(); ++i)
+                    memcpy(static_cast<void *>(&w.people[i]), raw[i].data(), length);
+            } else {
+                constexpr int length = offsetof(Person, blocked);
+                vector<array<char, length>> raw;
+                list(raw, 50000);
+                w.people.resize(raw.size());
+                for (size_t i = 0; i < raw.size(); i++)
+                    memcpy(static_cast<void *>(&w.people[i]), raw[i].data(), length);
+            }
         }
         list(w.dead, 125000);
         list(w.beasts, 10000);
@@ -118,10 +128,16 @@ struct Archive {
                 fields(t.tint, t.crest, t.recovery, t.imports, t.exports, t.flour, t.bricks);
             }
             list(w.deals, 131072);
-            if(living){list(w.wars,4096);list(w.accords,131072);}else{
- vector<array<int,9>> old;list(old,4096);w.wars.resize(old.size());
- for(size_t i=0;i<old.size();i++)memcpy(static_cast<void*>(&w.wars[i]),old[i].data(),36);
-}
+            if (living) {
+                list(w.wars, 4096);
+                list(w.accords, 131072);
+            } else {
+                vector<array<int, 9>> old;
+                list(old, 4096);
+                w.wars.resize(old.size());
+                for (size_t i = 0; i < old.size(); i++)
+                    memcpy(static_cast<void *>(&w.wars[i]), old[i].data(), 36);
+            }
             list(w.crowns, 16384);
         }
     }
@@ -146,13 +162,23 @@ bool World::valid() const {
             p.allied > 1 || p.until < 0 || p.until > day + 500)
             return false;
     QSet<int> serving;
-    for(int key:accords)if(key<0||!town(key/512)||!town(key%512)||key/512>=key%512)return false;
-    for(auto &c:wars){
-        if(c.grove!=-1&&!coord(c.grove))return false;
-        for(int j=0;j<16;j++)if(c.ids[j]){
-        if(!coord(c.grove)||!coord(c.posts[j])||!coord(c.homes[j])||c.ids[j]<1||c.ids[j]>=next)return false;
-        if(c.end<0){if(serving.contains(c.ids[j]))return false;serving.insert(c.ids[j]);}
-        }
+    for (int key : accords)
+        if (key < 0 || !town(key / 512) || !town(key % 512) || key / 512 >= key % 512)
+            return false;
+    for (auto &c : wars) {
+        if (c.grove != -1 && !coord(c.grove))
+            return false;
+        for (int j = 0; j < 16; j++)
+            if (c.ids[j]) {
+                if (!coord(c.grove) || !coord(c.posts[j]) || !coord(c.homes[j]) || c.ids[j] < 1 ||
+                    c.ids[j] >= next)
+                    return false;
+                if (c.end < 0) {
+                    if (serving.contains(c.ids[j]))
+                        return false;
+                    serving.insert(c.ids[j]);
+                }
+            }
     }
     for (auto &c : wars)
         if (!town(c.a) || !town(c.b) || c.a == c.b || c.start < 0 || c.start > day || c.end < -1 ||
@@ -190,12 +216,13 @@ bool World::valid() const {
                 return false;
     }
     for (auto &a : people) {
-        if (a.blocked < 0 || a.blocked > 100 || a.taskEnd < 0 || a.taskEnd > day + 500 || a.born < -100000 ||
-            a.born > day || a.id <= last || a.family < 0 || a.family >= next || a.hp < 1 || a.hp > 100 ||
-            a.hunger < 0 || a.hunger > 100 || a.energy < 0 || a.energy > 100 || a.skill < 0 ||
-            a.skill > 100 || a.amount < 0 || a.amount > 100000 || a.gen < 1 || a.gen > 100000 ||
-            a.id >= next || !coord(a.pos) || !coord(a.prev) || a.race < 0 || a.race > 3 || a.job < 0 ||
-            a.job > Child || a.trait < 0 || a.trait > 11 || a.act < 0 || a.act > Steered || a.cargo < 0 ||
+        if (a.commute < 0 || a.commute > 100 || a.inside < 0 || a.inside > 1 || a.blocked < 0 ||
+            a.blocked > 100 || a.taskEnd < 0 || a.taskEnd > day + 500 || a.born < -100000 || a.born > day ||
+            a.id <= last || a.family < 0 || a.family >= next || a.hp < 1 || a.hp > 100 || a.hunger < 0 ||
+            a.hunger > 100 || a.energy < 0 || a.energy > 100 || a.skill < 0 || a.skill > 100 ||
+            a.amount < 0 || a.amount > 100000 || a.gen < 1 || a.gen > 100000 || a.id >= next ||
+            !coord(a.pos) || !coord(a.prev) || a.race < 0 || a.race > 3 || a.job < 0 || a.job > Child ||
+            a.trait < 0 || a.trait > 11 || a.act < 0 || a.act > Steered || a.cargo < 0 ||
             a.cargo >= Resources || (a.goal != -1 && !coord(a.goal)) || (a.town != -1 && !town(a.town)) ||
             (a.home >= 0 && (!town(a.town) || a.home >= int(towns[a.town].houses.size()))))
             return false;
@@ -251,11 +278,12 @@ QByteArray World::pack() const {
     if (!a.ok)
         return {};
     auto data = qCompress(a.buf, 2);
-    return "CBOX004" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
+    return "CBOX005" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
 }
 bool World::unpack(const QByteArray &b) {
     if (b.size() < 44 || b.size() > 96000000 ||
-        (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") && !b.startsWith("CBOX004")) ||
+        (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") &&
+         !b.startsWith("CBOX004") && !b.startsWith("CBOX005")) ||
         qFromBigEndian<U>(b.constData() + 39) > 96000000)
         return false;
     auto data = b.mid(39);
@@ -263,7 +291,9 @@ bool World::unpack(const QByteArray &b) {
         return false;
     Archive a;
     a.read = true;
-    a.living=b.startsWith("CBOX004");a.modern=a.living||b.startsWith("CBOX003");
+    a.housing = b.startsWith("CBOX005");
+    a.living = a.housing || b.startsWith("CBOX004");
+    a.modern = a.living || b.startsWith("CBOX003");
     a.legacy = b.startsWith("CBOX001");
     a.buf = qUncompress(data);
     World w;
@@ -280,8 +310,12 @@ bool World::unpack(const QByteArray &b) {
             if (auto *p = w.person(w.towns[i].leader))
                 w.crowns.push_back({i, p->id, p->family, max(0, p->appointed)});
     }
-    if(!a.living)for(auto &c:w.wars)if(c.end<0)w.gather(c);
+    if (!a.living)
+        for (auto &c : w.wars)
+            if (c.end < 0)
+                w.gather(c);
     w.regroup();
+    w.assignBuildings();
     *this = std::move(w);
     return true;
 }

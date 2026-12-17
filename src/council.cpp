@@ -121,7 +121,11 @@ void Game::diplomacy() {
             if (top >= y && top + 44 <= y + 437)
                 btn({x + 686, top + 8, 171, 32}, tr2("Наблюдать", "Observe"), [this, c] {
                     setPage(Play);
-                    for(int i=0;i<int(w.wars.size());i++)if(w.wars[i].start==c.start&&w.wars[i].a==c.a){observe(i);break;}
+                    for (int i = 0; i < int(w.wars.size()); i++)
+                        if (w.wars[i].start == c.start && w.wars[i].a == c.a) {
+                            observe(i);
+                            break;
+                        }
                 });
         }
         g->restore();
@@ -244,12 +248,27 @@ void Game::diplomacy() {
             },
             i == 7);
     }
-    btn({x,y+371,416,36},tr2("Выбрать на карте","Pick on map"),[this]{setPage(Play);choose(Look);layer=1;refresh();pickRealm=0;});
-    btn({x+430,y+371,445,36},w.agreement(realmA,realmB)?tr2("Отменить торговый договор","End trade pact"):tr2("Торговый договор","Trade pact"),[this,st]{
-        if(st==AtWar||!w.rules[Trade]){toastMsg(tr2("Торговля недоступна","Trade unavailable"));return;}
-        int key=min(realmA,realmB)*512+max(realmA,realmB);
-        if(!std::erase(w.accords,key))w.accords.push_back(key);w.event(Treaty,realmA,realmB);dirty=true;
+    btn({x, y + 371, 416, 36}, tr2("Выбрать на карте", "Pick on map"), [this] {
+        setPage(Play);
+        choose(Look);
+        layer = 1;
+        refresh();
+        pickRealm = 0;
     });
+    btn({x + 430, y + 371, 445, 36},
+        w.agreement(realmA, realmB) ? tr2("Отменить торговый договор", "End trade pact")
+                                    : tr2("Торговый договор", "Trade pact"),
+        [this, st] {
+            if (st == AtWar || !w.rules[Trade]) {
+                toastMsg(tr2("Торговля недоступна", "Trade unavailable"));
+                return;
+            }
+            int key = min(realmA, realmB) * 512 + max(realmA, realmB);
+            if (!std::erase(w.accords, key))
+                w.accords.push_back(key);
+            w.event(Treaty, realmA, realmB);
+            dirty = true;
+        });
     text({x, y + 406, 880, 43},
          tr2("Нажмите на имя, чтобы выбрать державу. При объединении правая держава входит в левую.",
              "Click a name to change selection. Unification joins the right realm to the left."),

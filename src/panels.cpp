@@ -434,7 +434,10 @@ void Game::layers() {
             : i == 10 ? &art.ship
             : i == 7  ? &art.gem
                       : nullptr);
-    btn({x+590,y+316,282,69},tr2("Заливка ","Fill ")+num(fill)+"%",[this]{fill=(fill+25)%125;territory();});
+    btn({x + 590, y + 316, 282, 69}, tr2("Заливка ", "Fill ") + num(fill) + "%", [this] {
+        fill = (fill + 25) % 125;
+        territory();
+    });
     text({x, y + 402, 870, 60},
          tr2("Области влияния зависят от численности жителей. Цвет подписей соответствует державе.",
              "Influence grows with population. Labels use realm colours."),
@@ -764,8 +767,12 @@ void Game::inspector() {
             head2(w.pname(a->id, a->race, a->family), &art.character(*a, 0, 0));
             if (dossier == 0) {
                 row(race(a->race), job(a->job), mint());
-                if(a->town>=0)row(tr2("Держава","Realm"),w.title(w.towns[a->town].realm));
-                if(w.delegates.contains(a->id))link(tr2("Участник · наблюдать","Delegate · watch"),[this]{observe(w.delegates.value(selected)/16);},true);
+                if (a->town >= 0)
+                    row(tr2("Держава", "Realm"), w.title(w.towns[a->town].realm));
+                if (w.delegates.contains(a->id))
+                    link(
+                        tr2("Участник · наблюдать", "Delegate · watch"),
+                        [this] { observe(w.delegates.value(selected) / 16); }, true);
                 row(tr2("Возраст", "Age"), num((w.day - a->born) / Year) + "   ·   #" + num(a->id));
                 row(tr2("Занятие", "Action"),
                     word("Работа|Еда|Сон|Общение|Доставка|Игра|Поиск|Под управлением",
@@ -803,7 +810,13 @@ void Game::inspector() {
                     [this] {
                         route.clear();
                         controlPrev = -1;
-                        if(w.delegates.contains(selected)){toastMsg(tr2("Участник события","At council"));return;}w.controlled = w.controlled ? 0 : selected;
+                        if (w.delegates.contains(selected)) {
+                            toastMsg(tr2("Участник события", "At council"));
+                            return;
+                        }
+                        w.controlled = w.controlled ? 0 : selected;
+                        if (auto *who = w.person(w.controlled))
+                            who->inside = who->commute = 0;
                         if (w.controlled) {
                             follow();
                             target = 49;
@@ -827,6 +840,10 @@ void Game::inspector() {
             }
             if (dossier == 2) {
                 row(tr2("Навык", "Skill"), num(a->skill));
+                if (a->inside)
+                    row(tr2("Место", "Location"), tr2("В доме", "Indoors"));
+                if (a->workplace >= 0)
+                    row(tr2("Работа", "Workplace"), "#" + num(a->workplace + 1));
                 row(tr2("Жильё", "Home"), a->home < 0 ? "—" : "#" + num(a->home + 1));
             }
             if (dossier == 1) {
@@ -923,10 +940,24 @@ void Game::inspector() {
             head2(building(b.kind), &art.house[t.race][b.kind]);
             row(tr2("Уровень", "Level"), num(b.level));
             row(tr2("Стиль", "Style"), race(t.race));
+            int total = 0, in = 0;
+            for (auto &a : w.people)
+                if (a.town == i && (b.capacity() ? a.home : a.workplace) == sub) {
+                    ++total;
+                    in += a.inside;
+                }
+            int places = b.capacity() + b.jobs();
+            if (places) {
+                row(b.capacity() ? tr2("Жильцы", "Residents") : tr2("Работники", "Workers"),
+                    num(total) + " / " + num(places));
+                row(tr2("Свободно", "Free"), num(places - total));
+                if (b.capacity())
+                    row(tr2("Дома / вне дома", "Home / away"), num(in) + " / " + num(total - in));
+            }
             cityLink(i);
             for (auto &a : w.people)
-                if (a.town == i && a.home == sub)
-                    human(a.id, "#" + num(a.id));
+                if (a.town == i && (b.capacity() ? a.home : a.workplace) == sub)
+                    human(a.id, a.inside && b.capacity() ? tr2("Дома", "Home") : "#" + num(a.id));
         } else if (inspect == Realm) {
             head2("♛  " + w.title(i), &art.house[t.race][Palace]);
             link(

@@ -21,3 +21,6 @@ set_tests_properties(gui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 add_executable(chronicle src/chronicle.cpp)
 target_link_libraries(chronicle PRIVATE world)
 add_test(NAME rc2_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc2-fixture.cbox")
+
+add_test(NAME rc3_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc3-fixture.cbox")
+add_test(NAME rc4_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc4-early-fixture.cbox")
