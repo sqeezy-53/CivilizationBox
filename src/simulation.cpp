@@ -206,20 +206,26 @@ void World::citizens() {
         }
         int home = a.home >= 0 ? t.houses[a.home].pos : t.pos;
         if (a.inside && a.energy >= 94) {
-            if (!traffic[a.pos]++)
+            if (traffic[a.pos] >= 2) {
+                a.pos = a.prev = arrival(home, a.id + day, 2);
+            } else if (!traffic[a.pos]++)
                 trafficCells.push_back(a.pos);
             a.inside = 0;
             a.act = Working;
             a.commute = 0;
         }
-        if (a.inside || a.commute || (a.energy < 68 && (day + a.id % 5) % 48 == 39 && !a.amount) ||
+        if (a.inside || a.commute || (a.energy < 68 && (day + a.id % 3) % 16 == 5 && !a.amount) ||
             a.energy < 12 || (a.act == Resting && a.energy < 94)) {
             if (a.home >= 0 && !a.inside && a.commute < 28) {
                 a.act = Seeking;
                 a.goal = -1;
                 a.taskEnd = 0;
                 a.pos = approach(a, home, 1);
-                ++a.commute;
+                // Only count sustained failure to make progress towards the doorway.
+                if (dist(a.pos, home) < dist(a.prev, home))
+                    a.commute = 1;
+                else
+                    ++a.commute;
                 if (dist(a.pos, home) > 1 || !map[a.pos].walk())
                     continue;
                 // Reserve the doorway through the end of this tick, including planting.

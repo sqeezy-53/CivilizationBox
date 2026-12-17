@@ -129,6 +129,11 @@ int diagnostics(Game &a, QString dir) {
     click(at.x(), at.y());
     check(a.inspect == Citizen && a.selected == visibleId, "inspect visible sprite by clicking");
     shot("person");
+    a.opt.activities = true;
+    a.zoom = a.target = 42;
+    shot("activities");
+    a.opt.activities = false;
+    a.zoom = a.target = 24;
     item("Семья");
     check(a.dossier == 1, "family tab");
     shot("family");

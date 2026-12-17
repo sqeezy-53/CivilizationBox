@@ -36,35 +36,35 @@ int World::approach(Person &a, int dest, int reach) {
         if (dx && dy && !open(at(x + dx, y)) && !open(at(x, y + dy)))
             continue;
         int score = length(x + dx, y + dy) + (dx && dy ? 4 : 0) - (map[j].road ? 5 : 0) +
-                    min(22, int(traffic[j]) * 10);
+                    min(22, int(traffic[j]) * 10) + (j == a.last ? 26 : 0);
         if (score < minimum) {
             minimum = score;
             best = j;
         }
     }
     // A small bounded detour is enough for the gaps between blocks, riverbanks and headlands.
-    if (best == p || length(best % n, best / n) >= base) {
+    if (best == p || best == a.last || length(best % n, best / n) >= base) {
         struct Hop {
             int x, y, first;
         };
-        array<Hop, 121> queue;
+        array<Hop, 289> queue;
         int count = 1;
         queue[0] = {0, 0, -1};
-        bool seen[121]{};
-        seen[60] = true;
+        bool seen[289]{};
+        seen[144] = true;
         bool solved = false;
         for (int k = 0; k < count && !solved; k++) {
             auto cur = queue[k];
             for (int d = 0; d < 4; d++) {
                 int dx = cur.x + array<int, 4>{1, 0, -1, 0}[d], dy = cur.y + array<int, 4>{0, 1, 0, -1}[d];
-                if (abs(dx) > 5 || abs(dy) > 5)
+                if (abs(dx) > 8 || abs(dy) > 8)
                     continue;
-                int key = 60 + dx + 11 * dy;
+                int key = 144 + dx + 17 * dy;
                 if (seen[key])
                     continue;
                 seen[key] = true;
                 int j = at(x + dx, y + dy);
-                if (!open(j) || (k == 0 && traffic[j] >= 2))
+                if (!open(j) || (k == 0 && (traffic[j] >= 2 || j == a.last)))
                     continue;
                 int first = k == 0 ? j : cur.first;
                 if (length(x + dx, y + dy) < base) {
@@ -75,8 +75,11 @@ int World::approach(Person &a, int dest, int reach) {
                 queue[count++] = {dx, dy, first};
             }
         }
-        if (!solved)
+        if (!solved) {
+            // Release the previous tile after waiting so a cul-de-sac remains escapable.
+            a.last = -1;
             return p;
+        }
     }
     if (best == p)
         return p;
@@ -86,6 +89,7 @@ int World::approach(Person &a, int dest, int reach) {
         traffic[p]--;
     if (!traffic[best]++)
         trafficCells.push_back(best);
+    a.last = p;
     return best;
 }
 

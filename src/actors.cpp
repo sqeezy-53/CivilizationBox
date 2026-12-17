@@ -212,9 +212,18 @@ void Game::actors() {
                 if (a.job == Fisher) {
                     g->setPen(QPen(muted(), 1));
                     g->drawLine(tip, b + QPointF(s * .88, 0));
-                } else
-                    g->fillRect(QRectF(tip.x() - s * .1, tip.y(), s * .2, s * .1),
-                                a.job == Builder ? muted() : gold());
+                } else if (a.job == Trader || a.job == Maker) {
+                    g->fillRect(QRectF(tip.x() - s * .12, tip.y(), s * .24, s * .18), rgb(0xb77345));
+                    g->fillRect(QRectF(tip.x(), tip.y(), s * .04, s * .18), gold());
+                } else if (a.job == Farmer) {
+                    for (int i = 0; i < 3; i++)
+                        g->fillRect(QRectF(tip.x() + i * s * .06, tip.y(), s * .035, s * .14), gold());
+                } else if (a.job == Logger || a.job == Miner || a.job == Builder) {
+                    g->fillRect(QRectF(tip.x() - s * .12, tip.y(), s * .24, s * (a.job == Miner ? .05 : .1)),
+                                muted());
+                    if (a.job == Logger)
+                        g->fillRect(QRectF(tip.x(), tip.y(), s * .15, s * .16), rgb(0xe4eced));
+                }
             }
         }
         if (z > 16 && a.amount) {
@@ -227,8 +236,18 @@ void Game::actors() {
                                                : 0xf0b14b));
             g->fillRect(QRectF(loc.x() - s * .1, loc.y() + s * .02, s * .2, s * .045), gold());
         }
-        if (z >= 28 && a.act == Resting && !moving && a.id != w.controlled)
-            text({b.x() + s * .17, b.y() - s * 1.41, 23, 22}, "z", 12, rgb(0xe4efff), Qt::AlignCenter, true);
+        if (opt.activities && z >= 24 && a.id != w.controlled) {
+            QRectF badge(b.x() - 10, b.y() - s * 1.12 - 16, 20, 19);
+            box(badge, rgb(0x102336), 4, a.act == Resting ? gold() : mint());
+            if (a.commute && a.act != Resting)
+                icon(badge.adjusted(2, 2, -2, -2), art.house[a.race][House]);
+            else if (a.act == Working && !moving && a.taskEnd > w.day) {
+                int type = array<int, 13>{Farm,   Mill,    Mine,     House,  Port,   Workshop, Market,
+                                          Garden, Library, Hospital, Palace, Palace, School}[a.job];
+                icon(badge.adjusted(1, 1, -1, -1), art.house[a.race][type]);
+            } else
+                text(badge, word("›|●|!|…|▣|★|?|+", "›|●|!|…|▣|★|?|+", a.act), 14, gold());
+        }
         if (opt.fx && moving && z > 18 && w.map[a.pos].road == 1) {
             double f = fmod(phase * 2, 1.);
             g->fillRect(QRectF(b.x() - dx * z * .32, b.y() - z * .18 * f, z * .1, z * .1),

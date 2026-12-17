@@ -1,6 +1,8 @@
 #include "world.h"
 void World::work(Person &a, Town &t) {
     if (a.amount) {
+        if (a.act != Hauling)
+            a.last = -1;
         a.act = Hauling;
         if (a.goal < 0 || !map[a.goal].land()) {
             a.goal = t.pos;
@@ -62,11 +64,11 @@ void World::work(Person &a, Town &t) {
     int reach = map[a.goal].tree() || map[a.goal].road == 3 || a.goal == t.site ? 1 : 0;
     if (dist(a.pos, a.goal) > reach) {
         a.pos = approach(a, a.goal, reach);
-        if (a.pos == a.prev || a.pos == a.last)
+        if (a.pos == a.prev)
             a.blocked++;
         else
             a.blocked = 0;
-        a.last = a.prev;
+
         if (a.blocked >= 4) {
             a.avoid = a.goal;
             a.goal = -1;

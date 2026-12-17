@@ -729,6 +729,13 @@ void Game::keyPressEvent(QKeyEvent *e) {
             skipEnd = 0;
         return;
     }
+    if (page == Play && k == Qt::Key_F7 && !e->isAutoRepeat()) {
+        opt.activities = !opt.activities;
+        toastMsg(opt.activities ? tr2("Занятия видны", "Activity visible")
+                                : tr2("Занятия скрыты", "Activity hidden"));
+        update();
+        return;
+    }
     if (page == Play && k == Qt::Key_F6 && !e->isAutoRepeat()) {
         cinema = !cinema;
         cut = 0;
