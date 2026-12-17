@@ -257,6 +257,39 @@ void Game::render() {
         }
     }
     g->restore();
+    if (layer == 1 || layer == 12 || layer == 13) {
+        QSet<int> marked;
+        auto marker = [&](int i, bool disputed) {
+            if (marked.contains(i) || !w.towns[i].count)
+                return;
+            marked.insert(i);
+            auto p = screen(w.towns[i].pos);
+            Color color = disputed ? rgb(0xff805d) : gold();
+            double size = clamp(zoom * 1.6, 13., 39.) + sin(clock * 3) * 2;
+            g->save();
+            g->setPen(QPen(rgb(0x132036), 5));
+            g->setBrush(Qt::NoBrush);
+            g->drawEllipse(p, size, size);
+            g->setPen(QPen(color, 2));
+            g->drawEllipse(p, size, size);
+            g->restore();
+            QRectF badge(p.x() - 70, p.y() + size + 3, 140, 26);
+            box(badge, rgb(0x122239), 5, color);
+            text(badge,
+                 disputed ? tr2("Спор за город", "Disputed")
+                          : tr2("Владелец · ", "Owner · ") + w.title(w.towns[i].realm),
+                 13, color, Qt::AlignCenter, true);
+            if (page == Play)
+                area(badge, [this, i] { goTown(i); }, w.title(w.towns[i].realm));
+        };
+        for (auto &t : w.treaties)
+            if (t.claim >= 0)
+                marker(t.claim, true);
+        for (auto it = w.changes.rbegin();
+             it != w.changes.rend() && it->day + 2 * Year > w.day && marked.size() < 8; it++)
+            if (it->from >= 0 && it->to >= 0 && it->from != it->to)
+                marker(it->city, false);
+    }
     if (opt.names) {
         vector<QRectF> shown;
         for (auto &t : w.towns) {
@@ -354,6 +387,15 @@ void Game::territory() {
             rival[c.a] = c.b;
             rival[c.b] = c.a;
         }
+    vector<int> highlight(w.towns.size());
+    if (layer == 1 || layer == 12 || layer == 13) {
+        for (auto it = w.changes.rbegin(); it != w.changes.rend() && it->day + 2 * Year > w.day; it++)
+            if (it->from >= 0 && it->to >= 0 && it->from != it->to)
+                highlight[it->city] = 1;
+        for (auto &t : w.treaties)
+            if (t.claim >= 0)
+                highlight[t.claim] = 2;
+    }
     vector<Color> palette;
     for (int i = 0; i < int(w.towns.size()); i++) {
         auto &t = w.towns[i];
@@ -386,12 +428,15 @@ void Game::territory() {
             int j = p + d;
             if (j < 0 || j >= w.n * w.n || w.dist(j, p) > 1 || code(j) != id)
                 edge = true;
-            if (rival[r] >= 0 && j >= 0 && j < w.n * w.n && lands[j] >= 0 &&
+            if (rival[r] >= 0 && j >= 0 && j < w.n * w.n && w.dist(j, p) == 1 && lands[j] >= 0 &&
                 w.towns[lands[j]].realm == rival[r])
                 disputed = true;
         }
-        Color c = disputed ? rgb(0xff475d) : palette[i];
-        c.setAlpha(edge ? 200 : (layer == 12 ? 125 : 86) * fill / 100);
+        bool rim = highlight[i] &&
+                   (p % w.n == 0 || p % w.n == w.n - 1 || p < w.n || p >= w.n * (w.n - 1) ||
+                    lands[p - 1] != i || lands[p + 1] != i || lands[p - w.n] != i || lands[p + w.n] != i);
+        Color c = rim ? (highlight[i] == 2 ? rgb(0xff805d) : gold()) : disputed ? rgb(0xff475d) : palette[i];
+        c.setAlpha(rim ? 240 : edge ? 200 : (highlight[i] ? 155 : layer == 12 ? 125 : 86) * fill / 100);
         reinterpret_cast<QRgb *>(borders.scanLine(p / w.n))[p % w.n] = qPremultiply(c.rgba());
     }
 }

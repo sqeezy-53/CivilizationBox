@@ -671,6 +671,10 @@ void Game::journal() {
          14, muted());
 }
 void Game::inspector() {
+    if (inspect == Realm && !w.sovereign(selected)) {
+        inspect = City;
+        scroll = dossier = 0;
+    }
     panel = {sw - 354, 85, 340, sh - (compact ? 105 : 281)};
     block(panel);
     box(panel.adjusted(6, 6, -6, -panel.height() + 62), rgb(0x20364d), 8, Color(66, 98, 122));
@@ -1035,6 +1039,9 @@ void Game::inspector() {
                     refresh();
                 }
             });
+            if (t.polity >= 0)
+                link(tr2("История войн и владений", "Wars and territories"),
+                     [this, id = t.polity] { openLife(id); });
             row(tr2("Столица", "Capital"), t.name);
             row(tr2("Возраст города", "City age"), num((w.day - t.born) / Year));
             row(tr2("Сила", "Power"), num(w.strength(i)));
@@ -1100,6 +1107,23 @@ void Game::inspector() {
                          "Camp|Village|Large village|Town|City|Capital", t.level()),
                     flag(w.color(t.realm)));
                 row(metric(0), num(t.count));
+                for (int k = int(w.treaties.size()) - 1; k >= 0 && w.wars[k].start >= w.day - 180; k--)
+                    if (w.treaties[k].claim == i)
+                        link(tr2("Оспаривается · к войне", "Disputed · view conflict"),
+                             [this, k] { openTreaty(k); });
+                for (auto it = w.changes.rbegin(); it != w.changes.rend(); ++it)
+                    if (it->city == i && it->to >= 0 && it->from >= 0 && it->from != it->to) {
+                        link(date(it->day) + "  ·  " + w.historical(it->from) + " → " + w.historical(it->to),
+                             [this, k = it->war] {
+                                 if (k >= 0)
+                                     openTreaty(k);
+                                 else {
+                                     desk = 5;
+                                     setPage(Council);
+                                 }
+                             });
+                        break;
+                    }
                 row(tr2("Мест в домах", "House beds"), num(t.beds()));
                 row(tr2("Без дома", "Unhoused"), num(t.homeless));
                 int indoor = 0, going = 0, outside = 0;
@@ -1115,7 +1139,7 @@ void Game::inspector() {
                 row(tr2("Строят", "Building"), t.plan < 0 ? "—" : building(t.plan));
                 if (w.towns[t.realm].state)
                     link(
-                        "♛  " + w.towns[t.realm].name + "   ›",
+                        "♛  " + w.title(t.realm) + "   ›",
                         [this] {
                             selected = w.towns[selected].realm;
                             inspect = Realm;

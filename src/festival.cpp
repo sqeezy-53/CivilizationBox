@@ -86,18 +86,17 @@ void Game::story() {
     auto &c = w.wars[watchWar];
     double y = layer ? 202 : 135;
     block({15, y, 316, viewMode >= 3 ? 292. : 218.});
-    text({22, y + 6, 302, 28}, w.title(c.a) + "   ✦   " + w.title(c.b), 17, gold(), Qt::AlignCenter, true);
+    text({22, y + 6, 302, 28}, party(watchWar, 0) + "   ✦   " + party(watchWar, 1), 17, gold(),
+         Qt::AlignCenter, true);
     text(
         {22, y + 34, 302, 25},
         word("Воля игрока|Спор за земли|Дефицит|Отделение", "Decree|Territory|Shortage|Secession", c.reason) +
             "  ·  " + num((c.end < 0 ? w.day : c.end) - c.start) + tr2(" дн.", " days"),
         14, muted());
-    text({22, y + 59, 302, 25},
-         (c.end < 0 ? relation(AtWar) : relation(Truce)) + "   ·   " + resource(Food) + " −" + num(c.expense),
-         15, mint());
+    text({22, y + 59, 302, 25}, settlement(watchWar), 15, mint());
     for (int i = 0; i < 3; i++)
         btn(
-            {23 + i * 101., y + 90, 96, 34}, i ? w.title(i == 1 ? c.a : c.b) : tr2("Встреча", "Meet"),
+            {23 + i * 101., y + 90, 96, 34}, i ? w.towns[i == 1 ? c.a : c.b].name : tr2("Встреча", "Meet"),
             [this, i] {
                 choose(Look);
                 viewMode = i;
@@ -120,10 +119,9 @@ void Game::story() {
             }
         },
         false, "", 14);
-    btn({150, y + 130, 95, 34}, tr2("Архив", "Archive"), [this] {
-        desk = 2;
-        setPage(Council);
-    });
+    btn({150, y + 130, 95, 34}, tr2("Итоги", "Details"), [this] { openTreaty(watchWar); });
+    for (int side : {0, 1})
+        g->fillRect(QRectF(21 + side * 299., y + 11, 5, 16), flag(w.color(side ? c.b : c.a)));
     for (int side : {0, 1}) {
         int count = 0;
         QStringList names;

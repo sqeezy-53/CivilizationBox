@@ -78,6 +78,12 @@ QString Game::toolName(int i) const {
     }
 }
 QString Game::eventText(const Event &e) const {
+    if (e.kind == WarEnded)
+        for (int j = int(w.wars.size()) - 1; j >= 0; j--) {
+            auto &c = w.wars[j];
+            if (c.end == e.day && c.a == e.town && c.b == e.arg)
+                return party(j, 0) + " / " + party(j, 1) + "   ·   " + settlement(j);
+        }
     if (e.kind == Wonder)
         return e.arg >= Meteor && e.arg <= Cleanse ? toolName(e.arg) : tr2("Чудо", "Wonder");
     QString name = e.town >= 0 ? w.towns[e.town].name : "";

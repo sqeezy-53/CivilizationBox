@@ -111,6 +111,8 @@ void Game::start(World &&world) {
     watchWar = -1;
     cinema = false;
     pickRealm = -1;
+    detailWar = detailLife = -1;
+    treatyNotice = 0;
     areaSeason = -1;
     skipEnd = 0;
     clean = false;

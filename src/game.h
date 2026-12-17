@@ -98,6 +98,19 @@ struct Game : QWidget {
     bool clean = false;
     vector<int> lands;
     void diplomacy();
+    int detailWar = -1, detailLife = -1;
+    void timeline(double x, double y);
+    QString settlement(int index) const;
+    QString party(int index, int side) const;
+    QString changeText(const PoliticalChange &m) const;
+    QString date(int day) const;
+    void openTreaty(int i);
+    QImage treatyMaps[2];
+    void compareTreaty(int i);
+    double treatyNotice = 0;
+    void openLife(int i);
+    void goTown(int i);
+
     void banners();
     QString unit(int j) const;
     int armyPoint(const Campaign &c, int side);

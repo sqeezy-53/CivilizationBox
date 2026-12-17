@@ -34,3 +34,7 @@ add_test(NAME gameplay_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/
 add_executable(war-tests src/war_tests.cpp)
 target_link_libraries(war-tests PRIVATE world)
 add_test(NAME politics COMMAND war-tests)
+target_sources(civilization-box PRIVATE src/treaties.cpp)
+target_sources(civilization-box PRIVATE src/war_session.cpp)
+add_test(NAME political_session COMMAND civilization-box --war-session ${CMAKE_BINARY_DIR}/war-session)
+set_tests_properties(political_session PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

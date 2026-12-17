@@ -225,8 +225,16 @@ void Game::step(double dt) {
         acc = max(0., acc - 1);
         if (w.day % 12 == 0)
             achievements();
-        if (int(w.log.size()) > last && opt.notify && rate <= 4 && w.log.back().kind != Climate)
-            toastMsg(eventText(w.log.back()));
+        if (opt.notify && clock >= treatyNotice) {
+            auto it = w.log.rbegin();
+            while (it != w.log.rend() && it->day == w.day && it->kind != WarEnded)
+                ++it;
+            if (it != w.log.rend() && it->day == w.day) {
+                toastMsg(eventText(*it));
+                treatyNotice = toastUntil;
+            } else if (int(w.log.size()) > last && rate <= 4 && w.log.back().kind != Climate)
+                toastMsg(eventText(w.log.back()));
+        }
         if (int(w.log.size()) > last && w.log.back().kind == Monument)
             sound(3);
         if (tm.elapsed() >= 10)
@@ -241,6 +249,7 @@ int diagnostics(Game &game, QString dir);
 int motion(Game &game, QString dir);
 int film(Game &, QString);
 int profileGame(Game &a);
+int warSession(Game &a, QString dir);
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationName("CivilizationBox");
@@ -248,7 +257,8 @@ int main(int argc, char **argv) {
     bool capture = argc > 2 && QString(argv[1]) == "--motion";
     bool profile = argc > 1 && QString(argv[1]) == "--profile";
     bool record = argc > 2 && QString(argv[1]) == "--film";
-    bool test = record || profile || capture || (argc > 2 && QString(argv[1]) == "--check-ui");
+    bool replay = argc > 2 && QString(argv[1]) == "--war-session";
+    bool test = replay || record || profile || capture || (argc > 2 && QString(argv[1]) == "--check-ui");
     if (argc > 1 && QString(argv[1]) == "--smoke") {
         app.setApplicationName("CivilizationBox-QA");
         Game game;
@@ -293,6 +303,8 @@ int main(int argc, char **argv) {
         app.setProperty("testPath", scratch.path());
     }
     Game game(test);
+    if (replay)
+        return warSession(game, argv[2]);
     if (record)
         return film(game, argv[2]);
     if (profile)

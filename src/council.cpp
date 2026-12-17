@@ -23,10 +23,11 @@ void Game::diplomacy() {
         if (!w.sovereign(realmB) || realmA == realmB)
             realmB = next(realmA);
     }
-    for (int j = 0; j < 5; j++)
+    for (int j = 0; j < 7; j++)
         btn(
-            {x + j * 177, y, 171, 37},
-            word("Отношения|Матрица|Войны|Законы|Время", "Relations|Matrix|Wars|Laws|Time", j),
+            {x + j * 126, y, 121, 37},
+            word("Отношения|Матрица|Войны|Законы|Время|Границы|Державы",
+                 "Relations|Matrix|Wars|Laws|Time|Borders|Realms", j),
             [this, j] {
                 desk = j;
                 scroll = 0;
@@ -36,6 +37,10 @@ void Game::diplomacy() {
     auto label = [&](QRectF r, QString s, Color c) {
         text(r, s, 16, c, Qt::AlignVCenter | Qt::AlignLeft, true);
     };
+    if (desk >= 5) {
+        timeline(x, y);
+        return;
+    }
     if (desk == 4) {
         text({x, y + 40, 880, 45},
              tr2("Пропустить годы  ·  каждый день будет рассчитан",
@@ -95,14 +100,15 @@ void Game::diplomacy() {
         g->save();
         g->setClipRect(QRectF(x - 2, y - 2, 885, 441));
         for (int k = scroll / 109; k < min(int(w.wars.size()), scroll / 109 + 5); k++) {
-            auto &c = w.wars[w.wars.size() - 1 - k];
+            int index = int(w.wars.size()) - 1 - k;
+            auto &c = w.wars[index];
             double top = y + k * 109 - scroll;
             int days = (c.end < 0 ? w.day : c.end) - c.start;
             box({x, top, 878, 101}, rgb(0x1b2b40));
             auto name =
                 word("Спор двух корон|Разлом|Война долин|Сумерки держав",
                      "Two crowns|The rift|Valley war|Twilight", hash32(c.start + w.cfg.seed + c.a) % 4);
-            label({x + 16, top + 6, 635, 28}, name + "   ·   " + w.title(c.a) + "  /  " + w.title(c.b),
+            label({x + 16, top + 6, 635, 28}, name + "   ·   " + party(index, 0) + "  /  " + party(index, 1),
                   gold());
             label({x + 16, top + 35, 620, 26},
                   tr2("Год ", "Year ") + num(c.start / Year + 1) + "   ·   " +
@@ -111,22 +117,18 @@ void Game::diplomacy() {
                       "   ·   " + num(days) + tr2(" дн.", " days"),
                   muted());
             label({x + 16, top + 63, 670, 26},
-                  tr2("Расход пищи ", "Food spent ") + num(c.expense) + "    ·    " +
-                      (c.end < 0        ? relation(AtWar)
-                       : c.province < 0 ? tr2("Мир без уступок", "White peace")
-                                        : w.towns[c.province].name + " → " + w.title(c.winner)),
+                  tr2("Расход пищи ", "Food spent ") + num(c.expense) + "    ·    " + settlement(index),
                   c.end < 0 ? treatyColor(AtWar) : mint());
             g->fillRect(QRectF(x + 686, top + 51, 171, 6), rgb(0x35485c));
             g->fillRect(QRectF(x + 686, top + 51, min(171., days * 1.35), 6), gold());
-            if (top >= y && top + 44 <= y + 437)
-                btn({x + 686, top + 8, 171, 32}, tr2("Наблюдать", "Observe"), [this, c] {
+            if (top >= y && top + 94 <= y + 437) {
+                btn({x + 686, top + 8, 171, 32}, tr2("Подробнее", "Details"),
+                    [this, index] { openTreaty(index); });
+                btn({x + 686, top + 64, 171, 30}, tr2("Наблюдать", "Observe"), [this, index] {
                     setPage(Play);
-                    for (int i = 0; i < int(w.wars.size()); i++)
-                        if (w.wars[i].start == c.start && w.wars[i].a == c.a && w.wars[i].b == c.b) {
-                            observe(i);
-                            break;
-                        }
+                    observe(index);
                 });
+            }
         }
         g->restore();
         return;
