@@ -1,0 +1,8 @@
+population 100 mean_ms 0.12027 p99_ms 0.233493 max_ms 0.816693
+population 500 mean_ms 0.25724 p99_ms 1.81047 max_ms 1.96781
+population 1000 mean_ms 0.427079 p99_ms 3.73493 max_ms 4.84172
+population 2500 mean_ms 0.988872 p99_ms 8.25062 max_ms 15.0431
+population 5000 mean_ms 1.78265 p99_ms 13.582 max_ms 27.198
+population 10000 mean_ms 3.08308 p99_ms 17.0088 max_ms 41.357
+population 24000 mean_ms 6.86357 p99_ms 16.305 max_ms 79.0884
+max RSS KiB 24340 CPU s 3.37867

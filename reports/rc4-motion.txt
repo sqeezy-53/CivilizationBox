@@ -1,0 +1,1 @@
+steps 71202 stops 52420 on buildings 0 roads 32389 turnarounds 5209 shared 25506 peak stack 8 outdoor peak 4 tree arrivals 0

@@ -276,15 +276,22 @@ int main(int argc, char **argv) {
     }
     check(avoids && citizen.pos == target, "resident detour reaches goal");
     grid.scenario(4);
-    int crossings = 0, steps = 0;
+    int crossings = 0, steps = 0, treeHits = 0, peakOutdoor = 0;
     for (int j = 0; j < 120; j++) {
         grid.tick();
-        for (auto &c : grid.people)
+        QHash<int, int> streetLoad;
+        for (auto &c : grid.people) {
+            if (!c.inside)
+                peakOutdoor = max(peakOutdoor, ++streetLoad[c.pos]);
             if (c.pos != c.prev) {
+                treeHits += grid.map[c.pos].tree();
                 steps++;
                 crossings += grid.map[c.pos].road == 3;
             }
+        }
     }
+    check(!treeHits, "no arrivals on tree trunks");
+    check(peakOutdoor <= 6, "no mass crowd at city start or during commutes");
     check(steps > 10000 && crossings * 1000 < steps, "town movement stays off roofs");
     World k;
     k.generate(c);

@@ -31,7 +31,7 @@ int World::approach(Person &a, int dest, int reach) {
         int dx = array<int, 8>{0, 1, 1, 1, 0, -1, -1, -1}[index],
             dy = array<int, 8>{-1, -1, 0, 1, 1, 1, 0, -1}[index];
         int j = at(x + dx, y + dy);
-        if (!open(j))
+        if (!open(j) || traffic[j] >= 2)
             continue;
         if (dx && dy && !open(at(x + dx, y)) && !open(at(x, y + dy)))
             continue;
@@ -64,7 +64,7 @@ int World::approach(Person &a, int dest, int reach) {
                     continue;
                 seen[key] = true;
                 int j = at(x + dx, y + dy);
-                if (!open(j))
+                if (!open(j) || (k == 0 && traffic[j] >= 2))
                     continue;
                 int first = k == 0 ? j : cur.first;
                 if (length(x + dx, y + dy) < base) {
@@ -75,7 +75,7 @@ int World::approach(Person &a, int dest, int reach) {
                 queue[count++] = {dx, dy, first};
             }
         }
-        if (!solved && best != p && length(best % n, best / n) > base)
+        if (!solved)
             return p;
     }
     if (best == p)

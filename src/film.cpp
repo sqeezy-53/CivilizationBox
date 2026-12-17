@@ -36,8 +36,11 @@ int film(Game &a, QString mode) {
             a.layer = 13;
             a.refresh();
             a.watchWar = -1;
-            a.cx = 111;
-            a.cy = 87;
+            auto &event = w.wars.front();
+            int x = w.towns[event.a].pos, y = w.towns[event.b].pos;
+            a.cx = .5 * (x % w.n + y % w.n) + .5;
+            a.cy = .5 * (x / w.n + y / w.n) + .5;
+            a.zoom = a.target = min(8., 490. / max(1, w.dist(x, y)));
             a.opt.names = true;
         }
     } else if (stress) {

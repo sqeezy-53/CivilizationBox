@@ -1,2 +1,2 @@
 scenario 13 rng 119 map seed 1719 start 20000
- buildings 4682 upgraded 18 housed 23826 jobs 3226 inside 2620 topEpoch 5 year 10 pop 24000 peak 24000 states 98 pacts 16 wars 86 transfers 2 shortages 0 beasts 2604 reigns 100 ms 2935
+ buildings 4694 upgraded 27 housed 23803 jobs 3334 inside 3172 topEpoch 6 year 10 pop 24000 peak 24000 states 100 pacts 20 wars 88 transfers 0 shortages 0 beasts 2651 reigns 100 ms 3560

@@ -1,0 +1,164 @@
+PASS deterministic generation
+PASS bounds
+PASS land path
+PASS channel blocks land and allows sailing
+PASS autonomous settlement and state
+PASS needs and couples
+PASS jobs
+PASS paid construction
+PASS production and consumption
+PASS trade
+PASS technology and diplomacy
+PASS birth and ancestry
+PASS round trip
+PASS deterministic continuation
+PASS corrupt save isolation
+PASS file save
+PASS backup
+PASS world rules
+PASS death
+PASS wood shortage blocks building
+PASS building debits material and time
+PASS disable science, births, states
+PASS global temperature
+PASS flood raises humidity
+PASS eruption changes terrain
+PASS population cap
+PASS invalid position rejected
+PASS duplicate id rejected
+PASS negative stock rejected
+PASS independence from unrest
+PASS trade disabled
+PASS trade conserves wood
+PASS cargo waits for ship
+PASS save during voyage
+PASS unload at destination
+PASS hunger switch clears starvation
+PASS ocean has no settlers
+PASS animal habitat
+PASS repeatable continents
+PASS seed changes geography
+PASS sea trade on archipelago
+PASS traits inherited from parents
+PASS walk around buildings
+PASS resident detour reaches goal
+PASS no arrivals on tree trunks
+PASS no mass crowd at city start or during commutes
+PASS town movement stays off roofs
+PASS three kingdoms
+PASS reciprocal alliance
+PASS ally cannot be challenged
+PASS dissolve alliance
+PASS friendship
+PASS start conflict
+PASS conflict consumes food
+PASS save active war
+PASS armistice and recovery
+PASS peace enforced on tick
+PASS merge
+PASS restore independence
+PASS peaceful law
+PASS alliances prohibited
+PASS border settlement
+PASS living ruler
+PASS royal succession
+PASS mill produces flour
+PASS bake from flour
+PASS sea blocks influence
+PASS restore previous world
+PASS street detours around house
+PASS imperial crisis leads to secession
+PASS peaceful scenario
+PASS fixed borders
+PASS nine relatives and seven beds
+PASS farm has six jobs
+PASS full family house skipped
+PASS one vacancy at nonzero index
+PASS last vacancy reserved exactly once
+PASS vacancy after departure
+PASS no recovery on way home
+PASS recovery after entering
+PASS CBOX005 indoor state
+PASS leave after sleep
+PASS eviction and closed workplace
+PASS tree blocks movement
+PASS path around tree
+PASS actual citizens at event
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participants return without duplication
+PASS create from preview
+PASS paint land
+PASS paint water
+PASS undo
+PASS redo
+PASS place while paused
+PASS run time, build, govern
+PASS manual save and reload
+PASS resume from title
+PASS cursor anchored zoom
+PASS visible resident under cursor
+PASS inspect visible sprite by clicking
+PASS family tab
+PASS life tab
+PASS possession
+PASS pedestrian path planned
+PASS reach destination on pause
+PASS manual step stays put on release
+PASS speed shortcut
+PASS release possession
+PASS hide toolbar
+PASS restore toolbar
+PASS return to inspect shortcut
+PASS city inventory tab
+PASS city technology tab
+PASS political map
+PASS Russian labels
+PASS English labels
+PASS asynchronous generation
+PASS settings persisted
+PASS automatic save
+PASS UI swallows world clicks
+PASS edge-safe copy and paste
+PASS four player camps become kingdoms
+PASS inhabited house in player village
+PASS declare through council
+PASS supply losses on map
+PASS save at 50x and resume
+PASS sign peace through council
+PASS exact year skip
+PASS cancel skip
+PASS kingdoms demo war
+PASS flood centre
+PASS island emerges
+PASS volcano centre
+PASS meteor deposit
+PASS dry soil
+PASS bloom
+PASS crystal grove
+PASS powers round trip
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art

@@ -1,7 +1,7 @@
 scenario 0 rng 42 map seed 19443 start 27
- buildings 26 upgraded 0 housed 49 jobs 14 inside 1 topEpoch 2 year 10 pop 61 peak 61 states 3 pacts 0 wars 0 transfers 0 shortages 0 beasts 422 reigns 3 ms 12
- buildings 253 upgraded 117 housed 668 jobs 210 inside 29 topEpoch 6 year 100 pop 695 peak 699 states 3 pacts 3 wars 0 transfers 0 shortages 0 beasts 787 reigns 7 ms 769
- buildings 434 upgraded 235 housed 724 jobs 282 inside 68 topEpoch 6 year 500 pop 742 peak 781 states 3 pacts 3 wars 0 transfers 0 shortages 1 beasts 784 reigns 56 ms 5821
- buildings 455 upgraded 243 housed 844 jobs 266 inside 32 topEpoch 6 year 1000 pop 862 peak 862 states 3 pacts 3 wars 0 transfers 0 shortages 0 beasts 784 reigns 104 ms 12247
- buildings 508 upgraded 315 housed 792 jobs 343 inside 56 topEpoch 6 year 2600 pop 794 peak 1052 states 3 pacts 3 wars 45 transfers 2 shortages 0 beasts 785 reigns 307 ms 30801
- buildings 508 upgraded 315 housed 551 jobs 238 inside 42 topEpoch 6 year 5000 pop 551 peak 1052 states 3 pacts 3 wars 45 transfers 2 shortages 2 beasts 784 reigns 702 ms 56388
+ buildings 27 upgraded 0 housed 42 jobs 15 inside 3 topEpoch 2 year 10 pop 58 peak 58 states 3 pacts 0 wars 0 transfers 0 shortages 0 beasts 393 reigns 3 ms 17
+ buildings 285 upgraded 79 housed 537 jobs 185 inside 34 topEpoch 6 year 100 pop 563 peak 576 states 3 pacts 3 wars 0 transfers 0 shortages 0 beasts 524 reigns 6 ms 774
+ buildings 457 upgraded 255 housed 835 jobs 324 inside 58 topEpoch 6 year 500 pop 856 peak 919 states 5 pacts 5 wars 37 transfers 18 shortages 1 beasts 448 reigns 87 ms 7199
+ buildings 676 upgraded 393 housed 1630 jobs 628 inside 116 topEpoch 6 year 1000 pop 1641 peak 1771 states 13 pacts 24 wars 236 transfers 61 shortages 1 beasts 457 reigns 325 ms 19571
+ buildings 744 upgraded 473 housed 1923 jobs 744 inside 99 topEpoch 6 year 2600 pop 1923 peak 2269 states 12 pacts 35 wars 884 transfers 235 shortages 3 beasts 458 reigns 1288 ms 74393
+ buildings 754 upgraded 480 housed 1345 jobs 614 inside 73 topEpoch 6 year 5000 pop 1345 peak 2276 states 9 pacts 18 wars 1610 transfers 436 shortages 2 beasts 350 reigns 2741 ms 152185

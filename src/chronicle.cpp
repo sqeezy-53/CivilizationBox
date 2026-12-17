@@ -3,12 +3,44 @@
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     World w;
+    if (argc == 2 && QString::fromLocal8Bit(argv[1]) == "--population") {
+        Config cfg;
+        cfg.size = 512;
+        cfg.preset = 10;
+        for (int size : {100, 500, 1000, 2500, 5000, 10000, 24000}) {
+            w.generate(cfg);
+            w.cap = size;
+            w.rules[Ageing] = w.rules[Hunger] = w.rules[Birth] = false;
+            for (int y = 26; y < 500 && int(w.people.size()) < size; y += 44)
+                for (int x = 26; x < 500 && int(w.people.size()) < size; x += 44)
+                    w.found(w.at(x, y), (x + y) % 4, min(200, size - int(w.people.size())));
+            for (int j = 0; j < 20; j++)
+                w.tick();
+            vector<double> samples;
+            QElapsedTimer clock;
+            double sum = 0;
+            for (int j = 0; j < 200; j++) {
+                clock.start();
+                w.tick();
+                double dt = clock.nsecsElapsed() * 1e-6;
+                samples.push_back(dt);
+                sum += dt;
+            }
+            if (!w.valid() || int(w.people.size()) != size)
+                return 3;
+            std::sort(samples.begin(), samples.end());
+            std::cout << "population " << size << " mean_ms " << sum / 200 << " p99_ms " << samples[197]
+                      << " max_ms " << samples.back() << std::endl;
+        }
+        return 0;
+    }
     if (argc == 2) {
         if (!w.load(argv[1]))
             return 1;
         std::cout << "migrated day " << w.day << " people " << w.people.size() << "\n";
         World z;
-        if (!z.unpack(w.pack()))
+        if (!z.unpack(w.pack()) || z.people.size() != w.people.size() || z.delegates != w.delegates ||
+            z.wars.size() != w.wars.size() || !z.pack().startsWith("CBOX005"))
             return 2;
         for (int j = 0; j < 100; j++)
             z.tick();
@@ -46,7 +78,8 @@ int main(int argc, char **argv) {
         }
         if (y % 100 == 0 || y == years) {
             World z;
-            if (!z.unpack(w.pack()))
+            if (!z.unpack(w.pack()) || z.people.size() != w.people.size() || z.delegates != w.delegates ||
+                z.wars.size() != w.wars.size() || !z.pack().startsWith("CBOX005"))
                 return 4;
             w = std::move(z);
         }

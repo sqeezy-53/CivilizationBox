@@ -490,11 +490,16 @@ int motion(Game &a, QString dir) {
             return 1;
     }
     int steps = 0, stops = 0, roof = 0, shared = 0, maxStack = 0, road = 0, back = 0;
+    int outdoorPeak = 0, terrain = 0;
     QHash<int, int> previous;
     for (int i = 0; i < 120; i++) {
         a.w.tick();
-        QHash<int, int> crowd;
+        QHash<int, int> crowd, street;
         for (auto &p : a.w.people) {
+            if (!p.inside)
+                outdoorPeak = max(outdoorPeak, ++street[p.pos]);
+            if (p.pos != p.prev && a.w.map[p.pos].tree())
+                ++terrain;
             if (p.pos == p.prev)
                 stops++;
             else {
@@ -511,7 +516,8 @@ int motion(Game &a, QString dir) {
         }
     }
     std::cout << "steps " << steps << " stops " << stops << " on buildings " << roof << " roads " << road
-              << " turnarounds " << back << " shared " << shared << " peak stack " << maxStack << std::endl;
+              << " turnarounds " << back << " shared " << shared << " peak stack " << maxStack
+              << " outdoor peak " << outdoorPeak << " tree arrivals " << terrain << std::endl;
     return 0;
 }
 int profileGame(Game &a) {

@@ -119,9 +119,17 @@ void World::work(Person &a, Town &t) {
             u.plant = 0;
             mark(resource);
         } else if (!rnd(3) && rules[Spread] && u.f > 10 && !u.road) {
-            u.plant = 3;
-            u.age = 0;
-            mark(resource);
+            // Plant beside the worker, never under an arriving resident.
+            for (int d : {1, -1, n, -n}) {
+                int q = resource + d;
+                if (q < 0 || q >= n * n || dist(q, resource) != 1 || !map[q].walk() || map[q].road ||
+                    map[q].plant || traffic[q])
+                    continue;
+                map[q].plant = 3;
+                map[q].age = 0;
+                mark(q);
+                break;
+            }
         }
         break;
     case Miner:
@@ -464,7 +472,8 @@ void World::economy() {
         }
         if (t.custom == 1 && day % 12 == 0 && rules[Spread]) {
             int j = offset(t.pos, rnd(15) - 7, rnd(15) - 7);
-            if (j >= 0 && map[j].land() && !map[j].road && !map[j].plant) {
+            if (j >= 0 && map[j].land() && !map[j].road && !map[j].plant &&
+                (traffic.empty() || !traffic[j])) {
                 map[j].plant = 6;
                 map[j].age = 1;
                 mark(j);

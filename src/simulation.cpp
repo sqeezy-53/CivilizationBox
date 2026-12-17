@@ -8,7 +8,9 @@ void World::spawn(int p, int race, int count) {
     if (p < 0 || p >= n * n || !map[p].land())
         return;
     int city = near(p, 13, race);
-    int spread = count > 24 ? 5 : count > 2 ? 2 : 0;
+    if (count > 24 && traffic.empty())
+        beginTraffic();
+    int spread = count > 24 ? 7 : count > 2 ? 2 : 0;
     while (count-- > 0 && int(people.size()) < cap) {
         Person a;
         a.id = next++;
@@ -228,8 +230,7 @@ void World::citizens() {
                 ++a.commute;
                 if (dist(a.pos, home) > 1 || !map[a.pos].walk())
                     continue;
-                if (traffic[a.pos])
-                    --traffic[a.pos];
+                // Reserve the doorway through the end of this tick, including planting.
                 a.inside = 1;
                 a.commute = 0;
             }
@@ -407,7 +408,8 @@ void World::ecology() {
             int best = b.pos, score = -1000;
             for (int k = 0; k < 4; k++) {
                 int p = offset(b.pos, rnd(3) - 1, rnd(3) - 1);
-                if (p < 0 || !(aquatic ? map[p].water() : map[p].land()))
+                if (p < 0 || !(aquatic ? map[p].water()
+                                       : (b.type == 7 || b.type == 10 ? map[p].land() : map[p].walk())))
                     continue;
                 int v = (b.type < 4 && prey.contains((p / n / 5) * n + (p % n / 5)) ? 6 : 0) +
                         (b.type == 9 && map[p].g == Desert ? 15 : 0) + rnd(30) -

@@ -234,6 +234,22 @@ void World::scenario(int s) {
             int p = suitable(rnd(n * n), i % 4, 9);
             if (p < 0 || near(p, 39) >= 0 || dist(p, n * n / 2 + n / 2) > 100)
                 continue;
+            if (s == 4) {
+                // Choose sites with enough connected, open ground for the starting population.
+                vector<int> sites{p};
+                QSet<int> seen{p};
+                for (size_t u = 0; u < sites.size() && sites.size() < 85; ++u)
+                    for (int d : {1, -1, n, -n}) {
+                        int q = sites[u] + d;
+                        if (q >= 0 && q < n * n && dist(q, sites[u]) == 1 && dist(q, p) <= 6 &&
+                            map[q].walk() && !seen.contains(q)) {
+                            sites.push_back(q);
+                            seen.insert(q);
+                        }
+                    }
+                if (sites.size() < 85)
+                    continue;
+            }
             if (s == 2) {
                 bool coast = false;
                 for (int x = -5; x <= 5; x++)
@@ -280,7 +296,7 @@ int World::walk(int p, int dest, bool wet) {
     int x = (dest % n > p % n) - (dest % n < p % n), y = (dest / n > p / n) - (dest / n < p / n);
     for (auto [dx, dy] : {std::pair{x, y}, {x, 0}, {0, y}, {x, 1}, {x, -1}, {1, y}, {-1, y}}) {
         int j = offset(p, dx, dy);
-        if (j >= 0 && j != p && (wet ? map[j].water() : map[j].land()))
+        if (j >= 0 && j != p && (wet ? map[j].water() : map[j].walk()))
             return j;
     }
     return p;
