@@ -1,0 +1,341 @@
+Test project CivilizationBox/build
+      Start  1: mechanics
+ 1/13 Test  #1: mechanics ........................   Passed    1.37 sec
+      Start  2: gui
+ 2/13 Test  #2: gui ..............................   Passed   12.26 sec
+      Start  3: rc2_migration
+ 3/13 Test  #3: rc2_migration ....................   Passed    0.10 sec
+      Start  4: rc3_migration
+ 4/13 Test  #4: rc3_migration ....................   Passed    0.08 sec
+      Start  5: rc4_migration
+ 5/13 Test  #5: rc4_migration ....................   Passed    0.09 sec
+      Start  6: qwen_migration
+ 6/13 Test  #6: qwen_migration ...................   Passed    0.08 sec
+      Start  7: rc1_synthetic
+ 7/13 Test  #7: rc1_synthetic ....................   Passed    0.08 sec
+      Start  8: living_world_migration
+ 8/13 Test  #8: living_world_migration ...........   Passed    0.10 sec
+      Start  9: gameplay_migration
+ 9/13 Test  #9: gameplay_migration ...............   Passed    0.08 sec
+      Start 10: politics
+10/13 Test #10: politics .........................   Passed    0.85 sec
+      Start 11: political_session
+11/13 Test #11: political_session ................   Passed    5.09 sec
+      Start 12: living_population
+12/13 Test #12: living_population ................   Passed    0.75 sec
+      Start 13: disaster_migration
+13/13 Test #13: disaster_migration ...............   Passed    0.01 sec
+
+100% tests passed out of 13
+
+Total Test time (real) =  20.95 sec
+PASS deterministic generation
+PASS bounds
+PASS land path
+PASS channel blocks land and allows sailing
+PASS autonomous settlement and state
+PASS needs and couples
+PASS jobs
+PASS paid construction
+PASS production and consumption
+PASS trade
+PASS technology and diplomacy
+PASS birth and ancestry
+PASS round trip
+PASS deterministic continuation
+PASS corrupt save isolation
+PASS file save
+PASS backup
+PASS world rules
+PASS death
+PASS wood shortage blocks building
+PASS building debits material and time
+PASS disable science, births, states
+PASS global temperature
+PASS flood raises humidity
+PASS eruption changes terrain
+PASS population cap
+PASS invalid position rejected
+PASS duplicate id rejected
+PASS negative stock rejected
+PASS independence from unrest
+PASS trade disabled
+PASS trade conserves wood
+PASS cargo waits for ship
+PASS save during voyage
+PASS unload at destination
+PASS hunger switch clears starvation
+PASS ocean has no settlers
+PASS animal habitat
+PASS repeatable continents
+PASS seed changes geography
+PASS sea trade on archipelago
+PASS traits inherited from parents
+PASS walk around buildings
+PASS resident detour reaches goal
+PASS no arrivals on tree trunks
+PASS no mass crowd at city start or during commutes
+PASS town movement stays off roofs
+PASS three kingdoms
+PASS reciprocal alliance
+PASS ally cannot be challenged
+PASS dissolve alliance
+PASS friendship
+PASS start conflict
+PASS conflict consumes food
+PASS save active war
+PASS armistice and recovery
+PASS peace enforced on tick
+PASS merge
+PASS restore independence
+PASS peaceful law
+PASS alliances prohibited
+PASS border settlement
+PASS living ruler
+PASS royal succession
+PASS mill produces flour
+PASS bake from flour
+PASS sea blocks influence
+PASS restore previous world
+PASS street detours around house
+PASS imperial crisis leads to secession
+PASS peaceful scenario
+PASS fixed borders
+PASS nine relatives and seven beds
+PASS farm has six jobs
+PASS full family house skipped
+PASS one vacancy at nonzero index
+PASS last vacancy reserved exactly once
+PASS vacancy after departure
+PASS only constructed homes count
+PASS upgraded capacity in town total
+PASS no recovery on way home
+PASS recovery after entering
+PASS CBOX008 indoor state
+PASS leave after sleep
+PASS eviction and closed workplace
+PASS tree blocks movement
+PASS path around tree
+PASS actual citizens at event
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS real citizens en route
+PASS load mid march
+PASS campaign lasts through engagement
+PASS participants return without duplication
+PASS load returning party
+PASS return to civilian tasks
+PASS instant blast centre, injured rim, wildlife and control
+PASS house index remap and outside radius intact
+PASS paused blast save
+PASS no replay of instant damage
+PASS fire starts at house and tree
+PASS save while fire advancing
+PASS fire reaches store, consumes goods, stops at road after reload
+PASS extinguish without resurrection
+PASS flood blocks road, removes farm and spares high ground
+PASS drainage restores ground without undoing losses
+PASS no immediate drought losses
+PASS drought drains food over time, lowers morale and preserves buildings
+PASS capital wiped out remains loadable
+PASS create from preview
+PASS paint land
+PASS paint water
+PASS undo
+PASS redo
+PASS place while paused
+PASS run time, build, govern
+PASS manual save and reload
+PASS resume from title
+PASS cursor anchored zoom
+PASS visible resident under cursor
+PASS inspect visible sprite by clicking
+PASS family tab
+PASS life tab
+PASS possession
+PASS pedestrian path planned
+PASS reach destination on pause
+PASS manual step stays put on release
+PASS speed shortcut
+PASS release possession
+PASS hide toolbar
+PASS restore toolbar
+PASS return to inspect shortcut
+PASS city inventory tab
+PASS city technology tab
+PASS political map
+PASS Russian labels
+PASS English labels
+PASS world search
+PASS asynchronous generation
+PASS settings persisted
+PASS automatic save
+PASS UI swallows world clicks
+PASS edge-safe copy and paste
+PASS four player camps become kingdoms
+PASS inhabited house in player village
+PASS declare through council
+PASS supply losses on map
+PASS save at 50x and resume
+PASS sign peace through council
+PASS exact year skip
+PASS cancel skip
+PASS kingdoms demo war
+PASS follow first army
+PASS armies still in conflict
+PASS return finished on map
+PASS rename realm in inspector and reload
+PASS open realm from results
+PASS find home
+PASS find workplace
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS blast crater
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS quake ridge
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS blizzard cold
+PASS restore event
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS flood centre
+PASS water recedes
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS island emerges
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS volcano centre
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS meteor deposit
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS dry soil
+PASS bloom
+PASS crystal grove with ore
+PASS powers round trip
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS no F7 activity overlay
+PASS reload player-built village
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS population and buildings lost
+PASS damage survives load
+PASS post disaster simulation stable
+PASS village starts rebuilding after blast
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS meteor delay
+PASS population and buildings lost
+PASS damage survives load
+PASS post disaster simulation stable
+PASS survivors upgrade homes after meteor
+PASS new construction after meteor
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS lava destroys neighbourhood
+PASS damage survives load
+PASS post disaster simulation stable
+PASS plaza relocated off lava
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS flood washes away homes
+PASS damage survives load
+PASS post disaster simulation stable
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS physical structure destroyed
+PASS damage survives load
+PASS post disaster simulation stable
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS crop losses logged
+PASS damage survives load
+PASS post disaster simulation stable
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS physical structure destroyed
+PASS damage survives load
+PASS post disaster simulation stable
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS crop losses logged
+PASS damage survives load
+PASS post disaster simulation stable
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree visible inside sampled region
+PASS three subjects available
+PASS open activity trace
+PASS 1x sleep, wake, commute and work
+PASS A city transfer and identity
+PASS B absorption
+PASS C multiple cities
+PASS D relocated capital and alliances
+PASS E no change
+PASS F independence
+PASS G reload
+PASS H idempotent
+PASS I autonomous conquest
+PASS fragmentation
+PASS invalid ownership rejected
+PASS laws, expired claims and new identities
+PASS war session offscreen
+PASS construction stages, save, door obstruction and recovery
+world 0 seed 19443 years 10 start 27 end 54 births 27 midnight_housed 355 midnight_inside 312 midnight_unhoused 31 noon_awake 397/399 moves 5336 immediate_returns 42 active_work 1865 partners_together 106/106 peak_load 2 blocked_doors 0
+world 2 seed 19877 years 10 start 170 end 377 births 207 midnight_housed 2707 midnight_inside 2249 midnight_unhoused 33 noon_awake 2795/2840 moves 41762 immediate_returns 339 active_work 8610 partners_together 719/743 peak_load 2 blocked_doors 0
+world 4 seed 20311 years 10 start 867 end 1807 births 944 midnight_housed 13158 midnight_inside 9939 midnight_unhoused 167 noon_awake 13737/13756 moves 249102 immediate_returns 1929 active_work 33932 partners_together 3444/3627 peak_load 4 blocked_doors 0
+PASS three populated worlds

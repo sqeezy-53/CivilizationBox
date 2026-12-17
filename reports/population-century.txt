@@ -1,0 +1,5 @@
+PASS construction stages, save, door obstruction and recovery
+world 0 seed 19443 years 100 start 27 end 405 births 447 midnight_housed 18742 midnight_inside 14709 midnight_unhoused 123 noon_awake 18940/19040 moves 371511 immediate_returns 3349 active_work 76419 partners_together 3188/3749 peak_load 3 blocked_doors 0
+world 2 seed 19877 years 100 start 170 end 3541 births 3925 midnight_housed 145677 midnight_inside 93759 midnight_unhoused 300 noon_awake 145586/147382 moves 3245880 immediate_returns 24857 active_work 295280 partners_together 34959/38018 peak_load 6 blocked_doors 0
+world 4 seed 20311 years 100 start 867 end 5827 births 7601 midnight_housed 383441 midnight_inside 226543 midnight_unhoused 425 noon_awake 383379/385777 moves 9288973 immediate_returns 75407 active_work 771237 partners_together 105723/112051 peak_load 6 blocked_doors 0
+PASS three populated worlds

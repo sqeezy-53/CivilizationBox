@@ -1,0 +1,193 @@
+PASS create from preview
+PASS paint land
+PASS paint water
+PASS undo
+PASS redo
+PASS place while paused
+PASS run time, build, govern
+PASS manual save and reload
+PASS resume from title
+PASS cursor anchored zoom
+PASS visible resident under cursor
+PASS inspect visible sprite by clicking
+PASS family tab
+PASS life tab
+PASS possession
+PASS pedestrian path planned
+PASS reach destination on pause
+PASS manual step stays put on release
+PASS speed shortcut
+PASS release possession
+PASS hide toolbar
+PASS restore toolbar
+PASS return to inspect shortcut
+PASS city inventory tab
+PASS city technology tab
+PASS political map
+PASS Russian labels
+PASS English labels
+PASS world search
+offscreen paint + tick 1920x1080 zoom 5 frames 90 ms 581 pop 2208
+offscreen paint + tick 1920x1080 zoom 18 frames 90 ms 743 pop 2210
+PASS asynchronous generation
+PASS settings persisted
+PASS automatic save
+PASS UI swallows world clicks
+PASS edge-safe copy and paste
+PASS four player camps become kingdoms
+PASS inhabited house in player village
+PASS declare through council
+PASS supply losses on map
+PASS save at 50x and resume
+PASS sign peace through council
+PASS exact year skip
+PASS cancel skip
+PASS kingdoms demo war
+PASS follow first army
+PASS armies still in conflict
+PASS return finished on map
+PASS rename realm in inspector and reload
+PASS open realm from results
+PASS find home
+PASS find workplace
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS blast crater
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS quake ridge
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS blizzard cold
+PASS restore event
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS flood centre
+PASS water recedes
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS island emerges
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS volcano centre
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS meteor deposit
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS dry soil
+PASS bloom
+PASS crystal grove with ore
+PASS powers round trip
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS no F7 activity overlay
+PASS reload player-built village
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 98 residents 15 -> 4 buildings 1 -> 0 deaths 11 destroyed 1 food 22
+PASS population and buildings lost
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 98 residents 4 buildings 3
+PASS village starts rebuilding after blast
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS meteor delay
+impact 91 residents 111 -> 29 buildings 72 -> 47 deaths 82 destroyed 25 food 419
+PASS population and buildings lost
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 91 residents 33 buildings 47
+PASS survivors upgrade homes after meteor
+after 720 ticks 91 residents 79 buildings 48
+PASS new construction after meteor
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 92 residents 111 -> 66 buildings 72 -> 49 deaths 45 destroyed 23 food 399
+PASS lava destroys neighbourhood
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 92 residents 79 buildings 49
+PASS plaza relocated off lava
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 93 residents 111 -> 74 buildings 72 -> 58 deaths 37 destroyed 16 food 420
+PASS flood washes away homes
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 93 residents 87 buildings 53
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 99 residents 111 -> 99 buildings 72 -> 70 deaths 14 destroyed 2 food 405
+PASS physical structure destroyed
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 99 residents 119 buildings 70
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 94 residents 111 -> 120 buildings 72 -> 72 deaths 0 destroyed 0 food 230
+PASS crop losses logged
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 94 residents 148 buildings 73
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 102 residents 111 -> 107 buildings 72 -> 70 deaths 5 destroyed 3 food 20
+PASS physical structure destroyed
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 102 residents 134 buildings 71
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 100 residents 111 -> 112 buildings 72 -> 72 deaths 0 destroyed 0 food 37
+PASS crop losses logged
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 100 residents 129 buildings 72
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree visible inside sampled region
+PASS three subjects available
+PASS open activity trace
+1x hour 38 town 180 housed 180 inside 2 returning 1 working 6
+1x hour 0 town 173 housed 173 inside 1 returning 0 working 7
+1x hour 19 town 177 housed 177 inside 69 returning 71 working 0
+1x hour 24 town 180 housed 180 inside 140 returning 40 working 0
+cycle 48 ticks 12000 ms, observed jobs 9
+PASS 1x sleep, wake, commute and work
