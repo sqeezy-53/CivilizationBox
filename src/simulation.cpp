@@ -207,7 +207,8 @@ void World::citizens() {
         int home = a.home >= 0 ? t.houses[a.home].pos : t.pos;
         if (a.inside && a.energy >= 94) {
             if (traffic[a.pos] >= 2) {
-                a.pos = a.prev = arrival(home, a.id + day, 2);
+                int exit = arrival(a.pos, a.id + day, 1);
+                a.pos = a.prev = exit;
             } else if (!traffic[a.pos]++)
                 trafficCells.push_back(a.pos);
             a.inside = 0;
@@ -565,7 +566,7 @@ void World::tick() {
 // Assignment is deterministic in ID order, even after loading an overfull house.
 void World::assignBuildings() {
     for (auto &t : towns) {
-        t.homeless = 0;
+        t.homeless = t.housing = 0;
         t.residents.assign(t.houses.size(), 0);
         t.workers.assign(t.houses.size(), 0);
         t.vacancies.clear();
@@ -597,6 +598,7 @@ void World::assignBuildings() {
     for (auto &t : towns)
         for (int i = int(t.houses.size()) - 1; i >= 0; --i) {
             auto &h = t.houses[i];
+            t.housing += h.capacity();
             if (h.capacity() > t.residents[i])
                 t.vacancies.push_back(i);
             if (h.jobs() > t.workers[i])

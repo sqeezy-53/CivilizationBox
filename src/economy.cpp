@@ -205,7 +205,7 @@ void World::build(int i) {
         int k = -1;
         if (!t.b[Farm])
             k = Farm;
-        else if (t.beds() < t.count + 9 || !t.b[House])
+        else if (t.homeless || t.beds() < t.count + 2 || !t.b[House])
             k = House;
         else {
             for (auto j : {Store, Well, Mill, Mine, Workshop, Market, Port, Library, Temple, School, Hospital,
@@ -230,7 +230,7 @@ void World::build(int i) {
             }
             if (k < 0 && t.b[Farm] < 1 + t.count / 28)
                 k = Farm;
-            if (k < 0 && t.beds() < t.count + 22)
+            if (k < 0 && t.beds() < t.count + 8)
                 k = House;
             if (k < 0) {
                 if (t.knows(Masonry) && t.labor >= 60 && t.stock[Stone] > 22 && t.stock[Wood] > 22)

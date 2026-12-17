@@ -416,6 +416,12 @@ int main(int argc, char **argv) {
     block.assignBuildings();
     check(town.residents[0] == 7 && town.homeless == 0 && block.people.back().home == 0,
           "vacancy after departure");
+    check(town.beds() == 14, "only constructed homes count");
+    town.houses[0].level = 2;
+    block.assignBuildings();
+    check(town.beds() == 21, "upgraded capacity in town total");
+    town.houses[0].level = 1;
+    block.assignBuildings();
     auto &sleeper = block.people.front();
     sleeper.energy = 6;
     sleeper.pos = plaza - 5;

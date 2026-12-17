@@ -194,12 +194,12 @@ struct Town {
     vector<int> residents, workers;
     vector<int> vacancies;
     array<vector<int>, Child> openings;
-    int homeless = 0;
+    int homeless = 0, housing = 0;
     QString name, title;
     int tint = -1, crest = 0, recovery = 0, imports = 0, exports = 0, flour = 0, bricks = 0;
     int epoch() const { return min(6, (std::popcount(unsigned(tech)) * 6 + 4) / 10); }
 
-    int beds() const { return 14 + b[House] * 7; }
+    int beds() const { return housing; }
     int level() const {
         return count >= 160 && state ? 5
                : count >= 100        ? 4
