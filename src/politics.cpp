@@ -25,6 +25,12 @@ void World::registerRealm(int i, int cause, int war, int former) {
         return;
     if (former >= 0 && color(i) % 12 == color(t.realm) % 12)
         t.tint = (color(i) + 5) % 12;
+    if (former >= 0)
+        for (int other = 0; other < int(towns.size()); other++)
+            if (other != i && sovereign(other) && title(other) == title(i)) {
+                t.title = t.name.left(48) + " #" + QString::number(lives.size() + 1);
+                break;
+            }
     t.state = true;
     t.realm = i;
     t.polity = lives.size();
@@ -59,6 +65,10 @@ void World::relocate(int old, int dest, int war) {
         if (t.realm == old)
             t.realm = dest;
     b.title = title(old);
+    // The title travels with the government. A later secession at the old
+    // seat must not create another realm with that reserved title.
+    a.title.clear();
+
     b.tint = color(old) % 12;
     b.crest = a.crest;
     b.state = true;
@@ -139,6 +149,9 @@ void World::transfer(int i, int to, int cause, int war) {
         if (war < 0)
             event(Union, i, to);
     }
+    for (auto &t : treaties)
+        if (t.claim == i)
+            t.claim = -1;
     for (auto &l : links)
         if (l.a == i || l.b == i || towns[l.a].realm == towns[l.b].realm)
             l.relation = towns[l.a].realm == towns[l.b].realm ? max(0, l.relation) : 0;
@@ -254,6 +267,12 @@ bool World::consistent() const {
         if (l.end < 0 && towns[l.capital].polity != i)
             return false;
     }
+    for (auto &p : deals)
+        if (!sovereign(p.a) || !sovereign(p.b))
+            return false;
+    for (int k : accords)
+        if (!sovereign(k / 512) || !sovereign(k % 512))
+            return false;
     if (treaties.size() != wars.size())
         return false;
     for (int i = 0; i < int(wars.size()); i++) {
@@ -266,6 +285,12 @@ bool World::consistent() const {
             return false;
         if (c.end < 0 && (!sovereign(c.a) || !sovereign(c.b) || t.left != towns[c.a].polity ||
                           t.right != towns[c.b].polity))
+            return false;
+        if (c.end < 0 && day - c.start > 180)
+            return false;
+        if (t.claim >= 0 && towns[t.claim].realm != c.a && towns[t.claim].realm != c.b)
+            return false;
+        if (c.province >= 0 && (c.end < 0 || (c.winner != c.a && c.winner != c.b)))
             return false;
         if (c.end >= 0 && t.claim != -1)
             return false;

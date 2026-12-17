@@ -121,6 +121,12 @@ void World::enforce() {
         if (auto &c = *it;
             c.end < 0 && (!sovereign(c.a) || !sovereign(c.b) || !rules[Conflict] || laws[Pacifist]))
             finish(c, false, !sovereign(c.a) || !sovereign(c.b) ? Vanished : LawChange);
+    if (!laws[Borders])
+        for (auto &t : treaties)
+            if (t.claim >= 0) {
+                t.claim = -1;
+                revision++;
+            }
     if (!laws[Pacts])
         for (auto &p : deals)
             p.allied = 0;

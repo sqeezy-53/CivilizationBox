@@ -203,7 +203,7 @@ struct RealmLife {
     int start = 0, end = -1, capital = -1, ruler = 0, color = 0, lastWar = -1;
     QString name;
 };
-struct Change {
+struct PoliticalChange {
     int day, city, from, to, cause, war;
 };
 struct Settlement {
@@ -304,7 +304,7 @@ struct World {
     vector<Pact> deals;
     vector<Campaign> wars;
     vector<Settlement> treaties;
-    vector<Change> changes;
+    vector<PoliticalChange> changes;
     vector<RealmLife> lives;
     void registerRealm(int i, int cause = Accession, int war = -1, int former = -1);
     void retire(int i, int war);

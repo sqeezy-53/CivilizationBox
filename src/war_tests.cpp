@@ -86,11 +86,13 @@ void tests() {
     auto d = seedWorld(4);
     d.transfer(2, 1);
     id = d.towns[1].polity;
+    QString realmName = d.title(1);
     d.towns[1].unrest = 62;
     d.command(1, 3, Allied);
     settle(d, 24);
-    require(d.sovereign(2) && d.towns[2].polity == id && d.lives[id].capital == 2 && owner(d, 1) == 0 &&
-                d.status(2, 3) == Allied && d.status(1, 3) == Neutral,
+    require(d.title(2) == realmName && d.sovereign(2) && d.towns[2].polity == id &&
+                d.lives[id].capital == 2 && owner(d, 1) == 0 && d.status(2, 3) == Allied &&
+                d.status(1, 3) == Neutral,
             "D");
     cout << "PASS D relocated capital and alliances\n";
     auto e = seedWorld(2);
@@ -128,6 +130,27 @@ void tests() {
     bad.towns[1].state = true;
     require(!copy.unpack(bad.pack()), "invalid polity");
     cout << "PASS invalid ownership rejected\n";
+    auto locked = seedWorld(2);
+    locked.laws[Borders] = false;
+    settle(locked, 25);
+    require(locked.sovereign(1) && locked.wars[0].province == -1, "law forbids transfers");
+    auto invalid = locked;
+    invalid.treaties[0].claim = 1;
+    require(!copy.unpack(invalid.pack()), "no claim after settlement");
+    auto cease = seedWorld(2);
+    require(cease.command(0, 1, AtWar), "declare cease test");
+    cease.wars[0].score = 25;
+    cease.laws[Pacifist] = true;
+    cease.enforce();
+    require(cease.treaties[0].reason == LawChange && cease.sovereign(1) && cease.consistent(),
+            "peace law protects cities");
+    auto independent = seedWorld(2);
+    int old = independent.towns[1].polity;
+    independent.command(0, 1, Union);
+    independent.transfer(1, 1);
+    require(independent.lives[old].end >= 0 && independent.towns[1].polity != old && independent.consistent(),
+            "separate reign after restoration");
+    cout << "PASS laws, expired claims and new identities\n";
 }
 void run(int count, int seed, int preset, int years) {
     auto w = seedWorld(count, seed, preset);

@@ -377,7 +377,7 @@ bool World::save(QString path) const {
         if (World{}.unpack(b) && !write(path + ".bak", b))
             return false;
     }
-    return valid() && write(path, pack());
+    return valid() && consistent() && write(path, pack());
 }
 bool World::load(QString path) {
     QFile f(path);
