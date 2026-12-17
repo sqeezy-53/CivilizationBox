@@ -46,6 +46,8 @@ void Game::modal() {
     g->fillRect(QRectF(0, 0, sw, sh), Color(5, 12, 26, 168));
     panel = {floor(sw / 2 - 470), floor(sh / 2 - 309), 940, 618};
     block(panel);
+    box(panel.adjusted(6, 6, -6, -panel.height() + 62), rgb(0x20364d), 8, Color(66, 98, 122));
+    g->fillRect(QRectF(panel.left() + 14, panel.top() + 61, 312, 2), mint());
     int x = panel.left() + 30, y = panel.top() + 18;
     text({double(x), double(y), 770, 40},
          word("||Создать мир|Сценарии|Настройки|Миры|Об игре|Законы мира|Статистика|Летопись|Слои "
@@ -669,8 +671,10 @@ void Game::journal() {
          14, muted());
 }
 void Game::inspector() {
-    panel = {sw - 354, 85, 340, sh - (compact ? 105 : 248)};
+    panel = {sw - 354, 85, 340, sh - (compact ? 105 : 281)};
     block(panel);
+    box(panel.adjusted(6, 6, -6, -panel.height() + 62), rgb(0x20364d), 8, Color(66, 98, 122));
+    g->fillRect(QRectF(panel.left() + 14, panel.top() + 61, 312, 2), mint());
     double x = panel.x() + 15, y = panel.y() + 11;
     bool tabs = (inspect == Citizen && w.person(selected)) || inspect == City;
     double startY = y + (tabs ? 99 : 55);
@@ -698,6 +702,7 @@ void Game::inspector() {
     g->setClipRect(panel.adjusted(6, tabs ? 103 : 54, -6, -12));
     double line = startY - scroll;
     auto row = [&](QString label, QString value, Color color = rgb(0xeee9d9)) {
+        g->fillRect(QRectF(x, line + 25, 309, 1), Color(106, 141, 161, 45));
         text({x, line, 144, 26}, label, 14, muted(), Qt::AlignLeft | Qt::AlignVCenter);
         text({x + 137, line, 172, 26}, value, 15, color, Qt::AlignRight | Qt::AlignVCenter, true);
         line += 26;
@@ -1021,6 +1026,15 @@ void Game::inspector() {
                     setPage(Council);
                 },
                 true);
+            link(tr2("Переименовать державу", "Rename realm"), [this, i] {
+                QString name = w.title(i);
+                edit(tr2("Имя державы", "Realm name"), name);
+                if (!name.isEmpty()) {
+                    w.towns[i].title = name;
+                    dirty = true;
+                    refresh();
+                }
+            });
             row(tr2("Столица", "Capital"), t.name);
             row(tr2("Возраст города", "City age"), num((w.day - t.born) / Year));
             row(tr2("Сила", "Power"), num(w.strength(i)));

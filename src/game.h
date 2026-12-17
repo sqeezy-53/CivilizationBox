@@ -198,6 +198,13 @@ struct Game : QWidget {
     void peek();
     int dossier = 0;
     void tools();
+    struct Match {
+        QString name;
+        int type, id;
+    };
+    vector<Match> matches;
+    int matchStart = 0;
+    void findObjects();
     void inspector();
     void modal();
     void title();

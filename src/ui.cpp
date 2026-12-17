@@ -101,6 +101,19 @@ void Game::paintEvent(QPaintEvent *) {
             if (i->r.contains(mouse) && !i->tip.isEmpty()) {
                 if ((i->tip.size() > 17 || i->tool >= 0) && clock - hoverStart > .42) {
                     QString s = i->tip;
+                    if (i->tool >= 0) {
+                        QRectF card(clamp(mouse.x() - 170., 8., sw - 378), sh - 283, 370, 91);
+                        box(card, Color(8, 21, 36, 250), 9, mint());
+                        text(card.adjusted(12, 4, -12, -59), toolName(i->tool), 17, gold(), Qt::AlignCenter,
+                             true);
+                        text(card.adjusted(8, 28, -8, -24), s, 14, muted(), Qt::AlignCenter, false, true);
+                        text(card.adjusted(6, 66, -6, -2),
+                             tr2("ЛКМ применить   ·   ПКМ ★   ·   Кисть ",
+                                 "Click to use   ·   Right click ★   ·   Brush ") +
+                                 num(radius * 2 + 1),
+                             13, mint());
+                        break;
+                    }
                     int wi = min(390, 24 + int(s.size()) * 8);
                     QRectF r(clamp(mouse.x() + 12., 5., sw - wi - 6),
                              mouse.y() > sh - 72 ? mouse.y() - 59 : mouse.y() + 20, wi, 46);
@@ -302,6 +315,29 @@ void Game::hud() {
              15, gold(), Qt::AlignCenter, true);
     }
 }
+void Game::findObjects() {
+    matches.clear();
+    matchStart = 0;
+    if (search.isEmpty())
+        return;
+    auto add = [&](QString category, QString name, int type, int id) {
+        if (name.contains(search, Qt::CaseInsensitive) || category.contains(search, Qt::CaseInsensitive))
+            matches.push_back({category + "  ·  " + name, type, id});
+    };
+    for (int k = 0; k < int(w.wars.size()); k++) {
+        auto &c = w.wars[k];
+        if (c.end < 0)
+            for (int side : {0, 1})
+                add(tr2("Армия", "Army"), w.title(side ? c.b : c.a), -1, k * 2 + side);
+    }
+    for (int i = 0; i < int(w.towns.size()); i++) {
+        if (w.sovereign(i))
+            add(tr2("Держава", "Realm"), w.title(i), Realm, i);
+        add(tr2("Город", "Town"), w.towns[i].name, City, i);
+    }
+    for (auto &a : w.people)
+        add(tr2("Житель", "Citizen"), w.pname(a.id, a.race, a.family) + " #" + num(a.id), Citizen, a.id);
+}
 void Game::tools() {
     static const vector<vector<int>> tabs{{1, 2, 3, 4, 5, 6, 7, 8, 64, Island},
                                           {10, 11, 12, 13, 66, 69, 70, 71, 72, 73, 74},
@@ -313,21 +349,32 @@ void Game::tools() {
                                           {},
                                           {},
                                           {Pop, Meteor, Caldera, Quake, Deluge, Drought, Whiteout, Cleanse}};
-    double x = sw / 2 - 426, y = sh - 152;
-    block({x, y, 852, 138});
-    x += 9;
+    double span = min(1390., sw - 312.), x = (sw - span) * .5 + 32, y = sh - 185;
+    block({x - 12, y, span + 24, 172});
+    double slot = span / 11.;
+    g->fillRect(QRectF(x, y + 47, span, 1), rgb(0x39516c));
     for (int k = 0; k < 10; k++) {
         QString s = word("Земля|Природа|Народы|Фауна|Климат|Магия|Правка|★|Поиск|Бедствия",
                          "Terrain|Nature|Peoples|Fauna|Climate|Magic|Edit|★|Search|Disasters", k);
         btn(
-            {x + k * 83, y + 8, 81, 29}, s,
+            {x + k * slot, y + 7, slot - 4, 34}, s,
             [this, k] {
-                if (k == 8)
-                    edit(tr2("Поиск инструментов", "Search powers"), search);
+                pickSeed = 0;
+                if (k == 8) {
+                    edit(tr2("Житель, город, держава, армия или инструмент",
+                             "Citizen, town, realm, army or tool"),
+                         search);
+                    findObjects();
+                }
                 tab = k;
             },
-            tab == k, "", 14);
+            tab == k, "", slot > 92 ? 16 : 13);
+        if (tab == k)
+            g->fillRect(QRectF(x + k * slot + 8, y + 43, slot - 20, 3), mint());
     }
+    btn(
+        {x + 10 * slot, y + 7, slot, 34}, tr2("Державы", "Realms"), [this] { setPage(Council); }, false,
+        tr2("Совет держав · F4", "Council · F4"), slot > 92 ? 15 : 13);
     auto items = tabs[tab];
     if (tab == 7) {
         for (int i : starred)
@@ -335,34 +382,82 @@ void Game::tools() {
         std::sort(items.begin(), items.end());
     }
     if (tab == 8)
-        for (auto &v : tabs)
-            for (int i : v)
-                if (toolName(i).contains(search, Qt::CaseInsensitive) &&
+        for (int cat = 0; cat < int(tabs.size()); cat++)
+            for (int i : tabs[cat])
+                if ((toolName(i).contains(search, Qt::CaseInsensitive) ||
+                     word("Земля|Природа|Народы|Фауна|Климат|Магия|Правка|★|Поиск|Бедствия",
+                          "Terrain|Nature|Peoples|Fauna|Climate|Magic|Edit|★|Search|Disasters", cat)
+                         .contains(search, Qt::CaseInsensitive)) &&
                     std::find(items.begin(), items.end(), i) == items.end())
                     items.push_back(i);
+    if (tab == 8 && !search.isEmpty()) {
+        int count = matches.size();
+        if (count) {
+            int start = clamp(matchStart, 0, max(0, count - 1));
+            double top = y - 131;
+            block({x - 12, top, span + 24, 125});
+            text({x + 8, top + 3, span - 130, 29},
+                 search + "   ·   " + num(start + 1) + " – " + num(min(start + 6, count)) + " / " +
+                     num(count),
+                 15, gold(), Qt::AlignVCenter | Qt::AlignLeft, true);
+            for (int j = 0; j < 6 && start + j < count; j++) {
+                auto hit = matches[start + j];
+                btn({x + j % 3 * span / 3, top + 36 + 42 * (j / 3), span / 3 - 6, 37}, hit.name, [this, hit] {
+                    tab = 0;
+                    pickSeed = 0;
+                    choose(Look);
+                    scroll = 0;
+                    watchWar = -1;
+                    if (hit.type < 0) {
+                        if (hit.id / 2 < int(w.wars.size())) {
+                            observe(hit.id / 2);
+                            viewMode = 3 + hit.id % 2;
+                        }
+                        return;
+                    }
+                    selected = hit.id;
+                    inspect = Inspect(hit.type);
+                    if (inspect == Citizen) {
+                        if (w.person(selected))
+                            follow();
+                        else
+                            inspect = Nothing;
+                    } else if (selected < int(w.towns.size()))
+                        focus(w.towns[selected].pos, 25);
+                    else
+                        inspect = Nothing;
+                });
+            }
+            if (count > 6)
+                btn({x + span - 100, top + 4, 98, 27}, tr2("Далее ›", "Next ›"),
+                    [this, start, count] { matchStart = start + 6 >= count ? 0 : start + 6; });
+        }
+    }
     if (items.empty())
-        text({x, y + 41, 829, 56},
+        text({x, y + 51, span, 70},
              tab == 7 ? tr2("ПКМ по инструменту добавляет его в избранное",
                             "Right-click a tool to add it to favourites")
-                      : tr2("Ничего не найдено", "No matches"),
+             : matches.empty()
+                 ? tr2("Ничего не найдено", "No matches")
+                 : tr2("Выберите объект выше, чтобы перейти к нему", "Select a result above to visit it"),
              15, muted());
     int offset = 0;
     if (items.size() > 11) {
         offset = clamp(pickSeed, 0, int(items.size()) - 10);
-        btn({x + 781, y + 42, 49, 56}, "›",
+        btn({x + span - 49, y + 54, 49, 72}, "›",
             [this, offset, count = int(items.size())] { pickSeed = offset + 10 >= count ? 0 : offset + 10; });
     }
-    double width = items.size() > 11 ? 77.8 : 834. / max(1, int(items.size()));
+    double width = items.size() > 11 ? (span - 53) / 10 : span / max(1, int(items.size()));
     for (int j = offset; j < min(int(items.size()), offset + (items.size() > 11 ? 10 : 11)); j++) {
         int i = items[j];
-        QRectF r(x + width * (j - offset), y + 42, width - 4, 56);
+        QRectF r(x + width * (j - offset), y + 54, width - 5, 72);
         bool hot = r.contains(mouse);
         box(r,
             i == tool ? rgb(0x23554f)
             : hot     ? rgb(0x3e5164)
                       : rgb(0x1d2d42),
             7, i == tool ? mint() : Color(68, 110, 121, 90));
-        QRectF ic(r.center().x() - 15, y + 44, 30, 30);
+        QRectF ic(r.center().x() - 15, y + 60, 30, 30);
         if (i >= Pop && i <= Cleanse) {
             g->save();
             g->translate(ic.topLeft());
@@ -453,7 +548,59 @@ void Game::tools() {
                                      : i == Upgrade  ? Palace
                                      : i == Supplies ? Store
                                                      : Library]);
-        else if (i >= 75 || i == Bless)
+        else if (i == Raise || i == Lower || i == Level || i == Stream || i == Bless || i == Heal ||
+                 i == Mutate || i == Aura || i == Annex) {
+            g->save();
+            g->translate(ic.topLeft());
+            g->scale(2, 2);
+            auto dot = [&](int x, int y, int w, int h, Color c) { g->fillRect(x, y, w, h, c); };
+            if (i == Level || i == Lower || i == Raise) {
+                for (int h = 0; h < 3; h++) {
+                    int y = i == Lower ? 1 : 10;
+                    dot(1, y + h, 13, 1, h ? rgb(0x925439) : mint());
+                }
+                if (i == Level) {
+                    dot(2, 5, 11, 2, gold());
+                    dot(2, 2, 11, 2, gold());
+                } else
+                    for (int h = 0; h < 8; h++) {
+                        int r = h < 5 ? h : 1;
+                        dot(7 - r, i == Lower ? 13 - h : h + 1, 1 + 2 * r, 1, gold());
+                    }
+            } else if (i == Stream) {
+                for (int h = 0; h < 14; h++) {
+                    int x = 5 + qRound(3 * sin(h * .55));
+                    dot(x - 1, h, 7, 1, mint());
+                    dot(x, h, 5, 1, rgb(0x447ccd));
+                    dot(x + 1, h, 1, 1, rgb(0x97eaff));
+                }
+            } else if (i == Annex) {
+                dot(2, 1, 1, 13, gold());
+                for (int k = 0; k < 10; k++)
+                    dot(3 + k, 2 + k / 4, 1, 7 - k / 4, mint());
+                dot(5, 4, 3, 3, gold());
+            } else if (i == Heal) {
+                dot(5, 1, 5, 13, rgb(0xee796c));
+                dot(1, 5, 13, 5, rgb(0xee796c));
+                dot(7, 3, 1, 9, gold());
+                dot(3, 7, 9, 1, gold());
+            } else if (i == Mutate) {
+                for (int k = 1; k < 14; k++) {
+                    int dx = qRound(4 * sin(k * .57));
+                    dot(6 + dx, k, 2, 1, mint());
+                    dot(6 - dx, k, 2, 1, gold());
+                }
+            } else if (i == Bless) {
+                for (int k = -6; k <= 6; k++) {
+                    int r = abs(k) < 2 ? 5 : abs(k) < 4 ? 2 : 0;
+                    dot(7 - r, 7 + k, 2 * r + 1, 1, gold());
+                }
+                dot(6, 6, 3, 3, Qt::white);
+            } else
+                for (int k = 1; k < 14; k++)
+                    dot(k, 4 + qRound(2 * sin(k * .5)), 1, 4 + k % 3, k % 2 ? mint() : rgb(0xc891fa));
+            g->restore();
+        } else if (i >= 75)
             icon(ic, art.gem);
         else if (i == Land || i == Water || i == Deep || i >= 60) {
             Color c = i == Land || i == 65    ? rgb(0x93bd5a)
@@ -485,8 +632,8 @@ void Game::tools() {
         }
         if (starred.contains(i))
             text(r.adjusted(0, 0, -5, -31), "★", 12, gold(), Qt::AlignRight);
-        text(r.adjusted(2, 31, -2, 0), toolName(i), 13, i == tool ? mint() : rgb(0xe9e9de), Qt::AlignCenter,
-             true);
+        text(r.adjusted(2, 39, -2, 0), toolName(i), width > 94 ? 15 : 13, i == tool ? mint() : rgb(0xe9e9de),
+             Qt::AlignCenter, true);
         QString tip = toolName(i) + tr2("  ·  ПКМ в избранное", "  ·  Right-click to star");
         if (i >= People && i < Camp)
             tip = tr2("На суше появятся жители, всего ", "Place settlers on land, group of ") +
@@ -516,9 +663,39 @@ void Game::tools() {
             tip = tr2("Связный биом меняется на воду или равнину", "Swap connected biome to sea or plain");
         if (i == Annex)
             tip = tr2("Подчинить поселение ближайшей державе", "Join nearest kingdom");
-        area(r, [this, i] { choose(i); }, tip, i);
+        if (i >= Land && i <= Level)
+            tip = word("Создать равнину|Залить мелководьем|Углубить океан|Поднять горы|Провести "
+                       "русло|Повысить рельеф|Понизить рельеф|Выровнять высоту",
+                       "Create plain|Paint shallows|Deepen ocean|Raise mountains|Draw a river|Raise "
+                       "terrain|Lower terrain|Level altitude",
+                       i - 1);
+        if (i >= AnimalTool && i <= 90)
+            tip = tr2("Добавить животных на карте", "Place wildlife");
+        if (i >= Biome && i < 75)
+            tip = tr2("Заменить биом под кистью", "Replace biome under brush");
+        if (i >= Bless && i <= Aura)
+            tip = word("Дать особый дар|Восстановить здоровье|Изменить черту|Создать сияние",
+                       "Grant gift|Restore health|Change trait|Create an aurora", i - Bless);
+        if (i == tool)
+            g->fillRect(QRectF(r.left() + 6, r.bottom() - 4, r.width() - 12, 3), mint());
+        area(
+            r,
+            [this, i] {
+                choose(i);
+                if (tab == 8)
+                    tab = 0;
+            },
+            tip, i);
     }
-    y += 103;
+    y += 135;
+    if (span > 1010)
+        btn(
+            {x + 545, y, 151, 27}, tr2("Занятия · F7", "Activity · F7"),
+            [this] {
+                opt.activities = !opt.activities;
+                preferences(true);
+            },
+            opt.activities, "", 14);
     btn({x, y, 92, 27}, toolName(0), [this] { choose(0); }, tool == 0, "", 13);
     btn({x + 97, y, 36, 27}, "−", [this] { radius = max(0, radius - 1); });
     text({x + 133, y, 100, 27}, tr2("Кисть ", "Brush ") + num(radius * 2 + 1), 14, muted());
@@ -533,7 +710,7 @@ void Game::tools() {
             {x + 438, y, 95, 27}, race(clan), [this] { clan = (clan + 1) % 4; }, false,
             tr2("Народ лагеря", "Camp people"), 13);
     int p = under(mouse);
-    text({x + 538, y, 290, 27},
+    text({x + span - 305, y, 300, 27},
          p < 0 || covered(mouse) ? toolName(tool)
                                  : biome(w.map[p].g) + "   ·   " + num(p % w.n) + " , " + num(p / w.n) +
                                        "   ·   " + num(w.temp(p) - 35) + " °C",

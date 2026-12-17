@@ -53,6 +53,8 @@ void Game::camera(double dt) {
         int group = armyPoint(c, viewMode == 4);
         if (group >= 0)
             p = group;
+        else if (viewMode == 4)
+            p = w.towns[c.b].pos;
     }
     if (p < 0)
         return;
@@ -106,7 +108,8 @@ void Game::story() {
         {23, y + 130, 120, 34}, tr2("Участник", "Citizen"),
         [this] {
             auto &c = w.wars[watchWar];
-            for (int id : c.ids)
+            for (int j = 0; j < 16; j++) {
+                int id = c.ids[(j + (viewMode == 4 ? 8 : 0)) % 16];
                 if (w.person(id)) {
                     selected = id;
                     inspect = Citizen;
@@ -114,6 +117,7 @@ void Game::story() {
                     target = 55;
                     return;
                 }
+            }
         },
         false, "", 14);
     btn({150, y + 130, 95, 34}, tr2("Архив", "Archive"), [this] {
@@ -124,7 +128,8 @@ void Game::story() {
         int count = 0;
         QStringList names;
         for (int j = side * 8; j < side * 8 + 8; j++)
-            if (w.person(c.ids[j]) && w.onDuty(c.ids[j])) {
+            if (w.person(c.ids[j]) &&
+                (c.end < 0 ? w.delegates : w.returning).value(c.ids[j], -1) == watchWar * 16 + j) {
                 count++;
                 names << unit(j);
             }
@@ -136,7 +141,7 @@ void Game::story() {
                 viewMode = 3 + side;
                 target = 36;
             },
-            viewMode == 3 + side, w.title(side ? c.b : c.a), 14);
+            viewMode == 3 + side, tr2("Следить · ", "Follow · ") + w.title(side ? c.b : c.a), 14);
         if (viewMode == 3 + side) {
             int age = w.day - c.start;
             text({23, y + 205, 298, 26},

@@ -122,7 +122,7 @@ void Game::diplomacy() {
                 btn({x + 686, top + 8, 171, 32}, tr2("Наблюдать", "Observe"), [this, c] {
                     setPage(Play);
                     for (int i = 0; i < int(w.wars.size()); i++)
-                        if (w.wars[i].start == c.start && w.wars[i].a == c.a) {
+                        if (w.wars[i].start == c.start && w.wars[i].a == c.a && w.wars[i].b == c.b) {
                             observe(i);
                             break;
                         }
@@ -171,7 +171,12 @@ void Game::diplomacy() {
         double left = x + j * 446;
         box({left, y, 432, 207}, rgb(0x182940), 10, flag(w.color(i)));
         auto symbol = QString("♛◆✦♜").mid(t.crest, 1);
-        text({left + 8, y + 7, 53, 52}, symbol, 30, flag(w.color(i)));
+        auto dye = flag(w.color(i));
+        for (int h = 0; h < 43; h++) {
+            int inset = max(0, h - 31);
+            g->fillRect(QRectF(left + 15 + inset, y + 10 + h, 38 - 2 * inset, 1), h < 3 ? gold() : dye);
+        }
+        text({left + 15, y + 9, 38, 38}, symbol, 24, rgb(0x142336));
         btn(
             {left + 64, y + 12, 354, 39}, w.title(i) + "    ›",
             [this, j, id = next(i)] { (j ? realmB : realmA) = id; }, false, "", 18);
@@ -197,8 +202,12 @@ void Game::diplomacy() {
                 word("Имя|Цвет|Герб|Открыть", "Name|Colour|Crest|Inspect", z),
                 [this, i, z] {
                     auto &t = w.towns[i];
-                    if (z == 0)
-                        edit(tr2("Имя державы", "Realm name"), t.title);
+                    if (z == 0) {
+                        auto name = w.title(i);
+                        edit(tr2("Имя державы", "Realm name"), name);
+                        if (!name.isEmpty())
+                            w.towns[i].title = name;
+                    }
                     if (z == 1)
                         t.tint = (w.color(i) + 1) % 12;
                     if (z == 2)

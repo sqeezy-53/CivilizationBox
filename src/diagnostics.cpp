@@ -55,6 +55,7 @@ int diagnostics(Game &a, QString dir) {
             }
         exit(6);
     };
+    shot("dock720");
     brush(Land);
     click(a.sw / 2, a.sh / 2);
     int p = a.w.at(128, 128);
@@ -241,6 +242,13 @@ int diagnostics(Game &a, QString dir) {
     a.zoom = a.target = 13;
     a.tab = 2;
     shot("ultrawide");
+    a.tab = 8;
+    a.search = "Город";
+    a.findObjects();
+    check(!a.matches.empty(), "world search");
+    shot("search");
+    a.tab = 2;
+    a.search.clear();
     a.opt.en = true;
     a.setPage(Menu);
     shot("english");
@@ -400,7 +408,8 @@ int diagnostics(Game &a, QString dir) {
     a.observe(0);
     a.zoom = a.target = 46;
     shot("watch");
-    a.viewMode = 3;
+    item("Следить · " + a.w.title(a.w.wars[0].a));
+    check(a.viewMode == 3, "follow first army");
     shot("army");
     a.viewMode = 0;
     for (int k = 0; k < 8; k++) {
@@ -410,12 +419,59 @@ int diagnostics(Game &a, QString dir) {
     }
     check(a.w.wars.front().end < 0, "armies still in conflict");
 
+    a.w.finish(a.w.wars.front(), false);
+    a.viewMode = 4;
+    for (int k = 0; k < 8; k++) {
+        a.w.tick();
+        a.camera(.2);
+    }
+    shot("return");
+    for (int k = 0; k < 9; k++) {
+        a.w.tick();
+        a.camera(.2);
+    }
+    check(a.w.returning.empty(), "return finished on map");
+    shot("peace");
     a.watchWar = -1;
     a.focus(a.w.towns[0].pos, 26);
     a.zoom = a.target;
     a.selected = 0;
     a.inspect = Realm;
     shot("realm");
+    QTimer answer;
+    QObject::connect(&answer, &QTimer::timeout, &a, [] {
+        if (auto *dialog = qobject_cast<QInputDialog *>(QApplication::activeModalWidget())) {
+            dialog->setTextValue("Лазурь");
+            dialog->accept();
+        }
+    });
+    answer.start(15);
+    item("Переименовать державу");
+    answer.stop();
+    World renamed;
+    check(renamed.unpack(a.w.pack()) && renamed.title(0) == "Лазурь", "rename realm in inspector and reload");
+    a.choose(Look);
+    a.tab = 8;
+    a.search = "Лазурь";
+    a.findObjects();
+    item("Держава  ·  Лазурь");
+    check(a.inspect == Realm && a.selected == 0, "open realm from results");
+    for (auto &resident : a.w.people)
+        if (resident.home >= 0 && resident.workplace >= 0) {
+            int city = resident.town;
+            for (int k : {0, 1}) {
+                a.selected = resident.id;
+                a.inspect = Citizen;
+                a.dossier = 0;
+                a.scroll = 0;
+                int index = k ? resident.workplace : resident.home;
+                item(QString(k ? "Работа" : "Дом") + "   ·   " +
+                     a.building(a.w.towns[city].houses[index].kind) + "   #" + a.num(index + 1) + "   ›");
+                check(a.inspect == BuildingInfo && a.sub == index && a.selected == city,
+                      k ? "find workplace" : "find home");
+            }
+            break;
+        }
     a.choose(Look);
     World sea;
     sea.scenario(9);
@@ -461,7 +517,20 @@ int diagnostics(Game &a, QString dir) {
             a.w.clearHazards(site, 4);
             a.pulse = -1;
         }
-        a.choose(i);
+        if (timed(i)) {
+            brush(i);
+            check(a.tool == i, "select disaster via dock");
+            for (auto &region : a.regions)
+                if (region.tool == i) {
+                    a.mouse = region.r.center();
+                    break;
+                }
+            a.hoverStart = a.clock - 1;
+            shot("tip-" + a.num(i));
+            a.mouse = a.screen(site);
+            shot("preview-" + a.num(i));
+        } else
+            a.choose(i);
         a.apply(site);
         if (timed(i)) {
             check(!a.w.hazards.empty() && a.w.hazards.back().kind == i, "event scheduled");
@@ -469,6 +538,9 @@ int diagnostics(Game &a, QString dir) {
             World savedEvent;
             check(savedEvent.unpack(a.w.pack()) && savedEvent.hazards.back().kind == i,
                   "recover active event");
+            for (int t = 0; t < 70; t++)
+                savedEvent.tick();
+            check(savedEvent.hazards.empty() && savedEvent.valid(), "effect completes after load");
             for (int t = 0; t < 7; t++)
                 a.w.tick();
             a.refresh();
