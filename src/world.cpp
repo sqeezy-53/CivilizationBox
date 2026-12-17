@@ -209,6 +209,7 @@ void World::scenario(int s) {
         if (s == 10)
             for (int i = 1; i < min(5, int(towns.size())); i++) {
                 transfer(i, 0);
+                towns[i].recovery = 0;
                 towns[i].unrest = 78;
             }
         if (s == 7) {

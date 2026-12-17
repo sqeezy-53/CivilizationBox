@@ -362,13 +362,7 @@ void World::economy() {
         auto &t = towns[i];
         if (!t.count) {
             if (t.state) {
-                t.state = false;
-                for (auto &r : crowns)
-                    if (r.city == i && r.end < 0)
-                        r.end = day;
-                for (auto &p : deals)
-                    if (p.a == i || p.b == i)
-                        p.allied = 0;
+                loseCapital(i);
                 event(Lost, i);
             }
             continue;
@@ -413,7 +407,7 @@ void World::economy() {
             }
         }
         if (!t.state && t.realm == i && t.count >= 12 && rules[States]) {
-            t.state = true;
+            registerRealm(i);
             event(Kingdom, i);
         }
         if (t.b[Market] && day % Year == 0) {
@@ -518,6 +512,7 @@ void World::settle(int i) {
         found(j, race, 0);
         towns[dest].stock[Tools] = 0;
         towns[dest].realm = r;
+        recordChange(dest, -1, towns[r].polity, Colonisation);
         int count = 0;
         for (auto &a : people)
             if (a.town == i && !onDuty(a.id) && a.job != King && a.job != Child) {
@@ -635,7 +630,7 @@ void World::trade(Link &l) {
     }
     if (laws[Borders] && relation == Allied && l.relation == 100 && a.race == b.race && a.state && b.state &&
         b.count * 3 < a.count && b.crisis) {
-        transfer(l.b, a.realm);
+        transfer(l.b, a.realm, Merger);
     }
 }
 void World::politics() {
@@ -684,14 +679,30 @@ void World::politics() {
         if (t.realm != i && rules[States] &&
             (!towns[t.realm].count ||
              (laws[Borders] && !laws[Pacifist] &&
-              ((laws[Revolt] && t.unrest >= 55) ||
+              ((laws[Revolt] && day >= t.recovery && t.unrest >= 55) ||
                (laws[Fragment] && day >= t.recovery && dist(t.pos, towns[t.realm].pos) > 38 && t.count > 50 &&
-                (t.crisis || t.unrest > 25 || t.custom != towns[t.realm].custom)))))) {
+                (t.crisis || t.unrest > 40 || (t.custom != towns[t.realm].custom && t.unrest > 15))))))) {
             int former = t.realm;
-            transfer(i, i);
-            t.custom = (t.custom + 4) % 8;
-            if (towns[former].count && rules[Conflict])
-                command(former, i, AtWar, 3);
+            transfer(i, i, Rebellion);
+            if (sovereign(former)) {
+                // A coordinated split creates a succession crisis even at long range.
+                int rising = 0;
+                for (auto &province : towns)
+                    if (province.realm == former && !province.state && province.count &&
+                        province.unrest >= 55 && province.recovery <= day)
+                        ++rising;
+                auto &parent = towns[former];
+                if (rules[Conflict] && parent.recovery <= day &&
+                    (rising >= 2 || (!parent.crisis && dist(parent.pos, t.pos) <= 38 &&
+                                     parent.stock[Food] > parent.count)) &&
+                    command(former, i, AtWar, 3)) {
+                    parent.recovery = day + Year * 3;
+                } else {
+                    auto &peace = pact(former, i);
+                    peace.until = day + Year * 8;
+                    peace.score = 20;
+                }
+            }
         }
         if (!rules[Trade] && !rules[Conflict])
             continue;

@@ -36,36 +36,7 @@ int World::strength(int i) const {
                      (100 - t.unrest) / 10;
     return power;
 }
-void World::transfer(int i, int to) {
-    int old = towns[i].realm;
-    if (old == to)
-        return;
-    if (old == i)
-        for (auto &t : towns)
-            if (t.realm == old)
-                t.realm = to;
-    auto &t = towns[i];
-    t.realm = to;
-    t.state = i == to;
-    t.unrest = 10;
-    if (!t.state) {
-        t.recovery = day + Year * 5;
-        for (auto &r : crowns)
-            if (r.city == i && r.end < 0)
-                r.end = day;
-        if (auto *p = person(t.leader))
-            p->job = Guard;
-        t.leader = 0;
-        for (auto &p : deals)
-            if (p.a == i || p.b == i) {
-                p.allied = 0;
-                p.score = 0;
-            }
-    }
-    event(i == to ? Split : Union, i, to);
-    revision++;
-}
-void World::finish(Campaign &c, bool settle) {
+void World::finish(Campaign &c, bool settle, int reason) {
     if (c.end >= 0)
         return;
     c.end = day;
@@ -86,22 +57,12 @@ void World::finish(Campaign &c, bool settle) {
     p.until = day + Year * 3;
     for (int i : {c.a, c.b})
         towns[i].recovery = day + Year * 2;
-    if (settle && laws[Borders] && abs(c.score) >= 6 && sovereign(c.a) && sovereign(c.b)) {
-        int win = c.score > 0 ? c.a : c.b, lose = win == c.a ? c.b : c.a, province = -1, d = INT_MAX;
-        for (int j = 0; j < int(towns.size()); j++)
-            if (towns[j].realm == lose && j != lose && towns[j].count &&
-                dist(towns[j].pos, towns[win].pos) < d) {
-                province = j;
-                d = dist(towns[j].pos, towns[win].pos);
-            }
-        if (province < 0 && laws[Fragment] && towns[lose].unrest >= 55 && abs(c.score) >= 12)
-            province = lose;
-        if (province >= 0) {
-            c.province = province;
-            c.winner = win;
-            transfer(province, win);
-        }
-    }
+    int index = int(&c - wars.data());
+    auto &t = treaties[index];
+    t.reason = reason;
+    t.claim = -1;
+    if (settle && laws[Borders] && sovereign(c.a) && sovereign(c.b))
+        resolve(c, index);
     event(WarEnded, c.a, c.b);
     revision++;
 }
@@ -126,10 +87,9 @@ bool World::command(int a, int b, int action, int cause) {
         for (auto &c : wars)
             if (c.end < 0 && (c.a == a || c.a == b || c.b == a || c.b == b))
                 return false;
-        if (wars.size() >= 4096)
-            std::erase_if(wars, [&](auto &c) { return c.end >= 0 && c.end < day - 180; });
-        if (wars.size() >= 4096)
+        if (wars.size() >= 65536)
             return false;
+        treaties.push_back({towns[a].polity, towns[b].polity});
         wars.push_back({a, b, day, cause});
         gather(wars.back());
         regroup();
@@ -139,7 +99,7 @@ bool World::command(int a, int b, int action, int cause) {
     } else if (action == Union) {
         if (!laws[Borders])
             return false;
-        transfer(b, a);
+        transfer(b, a, Merger);
         enforce();
     } else {
         if (action == Allied && !laws[Pacts])
@@ -160,7 +120,7 @@ void World::enforce() {
     for (auto it = wars.rbegin(); it != wars.rend() && it->start >= day - 180; ++it)
         if (auto &c = *it;
             c.end < 0 && (!sovereign(c.a) || !sovereign(c.b) || !rules[Conflict] || laws[Pacifist]))
-            finish(c, false);
+            finish(c, false, !sovereign(c.a) || !sovereign(c.b) ? Vanished : LawChange);
     if (!laws[Pacts])
         for (auto &p : deals)
             p.allied = 0;
@@ -177,17 +137,42 @@ void World::council() {
                 t.unrest = min(100, t.unrest + 9);
                 t.labor = max(0, t.labor - 4);
             }
-            int delta = strength(c.a) - strength(c.b);
+            // Remote provinces contribute with diminishing returns.
+            auto mandate = [&](int i) {
+                auto &seat = towns[i];
+                int local = int(sqrt(seat.count) * 4) + seat.epoch() * 2 +
+                            min(seat.stock[Food], seat.count) / 10 + (100 - seat.unrest) / 10;
+                return local + int(sqrt(max(0, strength(i) - local)));
+            };
+            int delta = mandate(c.a) - mandate(c.b);
             for (int j = 0; j < 16; j++)
                 if (auto *p = person(c.ids[j]))
                     if (dist(p->pos, c.posts[j]) <= 1 && p->energy > 25)
                         delta += (j < 8 ? 1 : -1) * array<int, 7>{3, 2, 2, 3, 2, 1, 4}[role(j)];
             if (day - c.start < 24)
                 continue;
-            c.score += clamp(delta / 9 + rnd(5) - 2, -5, 5);
-            if (day - c.start >= 156 ||
-                (day - c.start >= 84 && (abs(c.score) >= 14 || towns[c.a].crisis || towns[c.b].crisis)))
-                finish(c, true);
+            // Food, exhaustion and the standing of the two realms matter even when
+            // the integer strength difference is smaller than one full point.
+            int balance = delta + (towns[c.b].unrest - towns[c.a].unrest) / 4 +
+                          8 * (int(towns[c.b].crisis) - int(towns[c.a].crisis));
+            if (c.reason == 3)
+                balance -= 6;
+            int gain = clamp(qRound(balance / 6.), -5, 5);
+            c.score = clamp(c.score + gain + rnd(3) - 1, -90, 90);
+            int age = day - c.start, margin = abs(c.score);
+            int winner = c.score > 0 ? c.a : c.b, loser = winner == c.a ? c.b : c.a;
+            int claim = age >= 48 && margin >= 6 && laws[Borders] ? candidate(loser, winner, margin) : -1;
+            auto &t = treaties[int(&c - wars.data())];
+            if (t.claim != claim) {
+                t.claim = claim;
+                revision++;
+            }
+            if (age >= 84 && margin >= 22)
+                finish(c, true, Advantage);
+            else if (age >= 120 && towns[c.a].crisis && towns[c.b].crisis)
+                finish(c, true, Exhaustion);
+            else if (age >= 156)
+                finish(c, true, Deadline);
         }
     QSet<int> seen;
     for (auto &l : links) {

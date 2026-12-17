@@ -4,7 +4,7 @@ namespace {
 struct Archive {
     QByteArray buf;
     qsizetype pos = 0;
-    bool expanded = true;
+    bool political = true, expanded = true;
     bool modern = true, living = true, housing = true;
     bool read = false, ok = true, legacy = false;
     void bytes(void *p, qsizetype n) {
@@ -130,7 +130,7 @@ struct Archive {
             }
             list(w.deals, 131072);
             if (living) {
-                list(w.wars, 4096);
+                list(w.wars, political ? 65536 : 4096);
                 list(w.accords, 131072);
             } else {
                 vector<array<int, 9>> old;
@@ -144,6 +144,24 @@ struct Archive {
                 list(w.hazards, 24);
                 list(w.temporary, 120000);
                 list(w.vents, 512);
+                if (political) {
+                    for (auto &t : w.towns)
+                        field(t.polity);
+                    list(w.treaties, 65536);
+                    list(w.changes, 1000000);
+                    int count = w.lives.size();
+                    field(count);
+                    if (!ok || count < 0 || count > 262144 || (read && count * 28 > buf.size() - pos)) {
+                        ok = false;
+                        return;
+                    }
+                    if (read)
+                        w.lives.resize(count);
+                    for (auto &l : w.lives) {
+                        fields(l.start, l.end, l.capital, l.ruler, l.color, l.lastWar);
+                        string(l.name);
+                    }
+                }
             }
         }
     }
@@ -297,12 +315,13 @@ QByteArray World::pack() const {
     if (!a.ok)
         return {};
     auto data = qCompress(a.buf, 2);
-    return "CBOX006" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
+    return "CBOX007" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
 }
 bool World::unpack(const QByteArray &b) {
     if (b.size() < 44 || b.size() > 96000000 ||
         (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") &&
-         !b.startsWith("CBOX004") && !b.startsWith("CBOX005") && !b.startsWith("CBOX006")) ||
+         !b.startsWith("CBOX004") && !b.startsWith("CBOX005") && !b.startsWith("CBOX006") &&
+         !b.startsWith("CBOX007")) ||
         qFromBigEndian<U>(b.constData() + 39) > 96000000)
         return false;
     auto data = b.mid(39);
@@ -310,7 +329,8 @@ bool World::unpack(const QByteArray &b) {
         return false;
     Archive a;
     a.read = true;
-    a.expanded = b.startsWith("CBOX006");
+    a.political = b.startsWith("CBOX007");
+    a.expanded = a.political || b.startsWith("CBOX006");
     a.housing = a.expanded || b.startsWith("CBOX005");
     a.living = a.housing || b.startsWith("CBOX004");
     a.modern = a.living || b.startsWith("CBOX003");
@@ -334,6 +354,10 @@ bool World::unpack(const QByteArray &b) {
         for (auto &c : w.wars)
             if (c.end < 0)
                 w.gather(c);
+    if (!a.political)
+        w.migratePolitics();
+    if (!w.consistent())
+        return false;
     w.regroup();
     w.assignBuildings();
     *this = std::move(w);

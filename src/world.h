@@ -184,7 +184,33 @@ struct HouseData {
     int jobs() const { return profession() < 0 ? 0 : kind == Palace ? 1 : level * (kind == Farm ? 6 : 3); }
 };
 using Stock = array<int, Resources>;
+enum ChangeCause {
+    Foundation,
+    Colonisation,
+    Accession,
+    Annexation,
+    Independence,
+    Merger,
+    Conquest,
+    Liberation,
+    Relocation,
+    Extinction,
+    Rebellion,
+    Restitution
+};
+enum EndCause { Pending, Negotiated, LawChange, Exhaustion, Advantage, Deadline, Vanished, Legacy };
+struct RealmLife {
+    int start = 0, end = -1, capital = -1, ruler = 0, color = 0, lastWar = -1;
+    QString name;
+};
+struct Change {
+    int day, city, from, to, cause, war;
+};
+struct Settlement {
+    int left = -1, right = -1, reason = Pending, claim = -1;
+};
 struct Town {
+    int polity = -1;
     int pos = 0, race = 0, realm = 0, born = 0, count = 0, leader = 0, tech = 0, research = 0, labor = 0,
         plan = -1, site = -1, wealth = 0, unrest = 0, lastColony = -1000, custom = 0;
     bool state = false, crisis = false;
@@ -277,6 +303,21 @@ struct World {
     array<bool, Laws> laws{true, true, true, true, false};
     vector<Pact> deals;
     vector<Campaign> wars;
+    vector<Settlement> treaties;
+    vector<Change> changes;
+    vector<RealmLife> lives;
+    void registerRealm(int i, int cause = Accession, int war = -1, int former = -1);
+    void retire(int i, int war);
+    void relocate(int old, int replacement, int war);
+    void loseCapital(int i);
+    vector<int> cities(int capital) const;
+    int candidate(int loser, int winner, int margin) const;
+    void resolve(Campaign &c, int index);
+    bool consistent() const;
+    QString historical(int id) const;
+    void recordChange(int city, int from, int to, int cause, int war = -1);
+    void migratePolitics();
+
     vector<int> accords;
     QHash<int, int> delegates, returning;
     bool onDuty(int id) const { return delegates.contains(id) || returning.contains(id); }
@@ -301,8 +342,8 @@ struct World {
     int status(int a, int b) const;
     int strength(int i) const;
     bool command(int a, int b, int action, int cause = 0);
-    void finish(Campaign &c, bool settle);
-    void transfer(int i, int to);
+    void finish(Campaign &c, bool settle, int reason = Negotiated);
+    void transfer(int i, int to, int cause = Annexation, int war = -1);
     void council();
     void enforce();
     vector<int> atlas() const;

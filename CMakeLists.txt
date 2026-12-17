@@ -29,3 +29,8 @@ add_test(NAME rc1_synthetic COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/repor
 target_sources(world PRIVATE src/hazards.cpp)
 target_sources(civilization-box PRIVATE src/phenomena.cpp)
 add_test(NAME living_world_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc4-005.cbox")
+target_sources(world PRIVATE src/politics.cpp)
+add_test(NAME gameplay_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc4-006.cbox")
+add_executable(war-tests src/war_tests.cpp)
+target_link_libraries(war-tests PRIVATE world)
+add_test(NAME politics COMMAND war-tests)

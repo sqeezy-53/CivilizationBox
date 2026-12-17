@@ -46,6 +46,7 @@ void World::found(int p, int race, int count) {
     t.stock[Tools] = 5;
     t.count = 1;
     towns.push_back(t);
+    recordChange(t.realm, -1, -1, Foundation);
     event(Founded, t.realm);
     map[p].road = 1;
     map[p].plant = 0;
