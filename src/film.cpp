@@ -79,7 +79,7 @@ int film(Game &a, QString mode) {
         }
         if (stress && f == fps * 6)
             a.target = 14;
-        if (mode == "city-life" && f % 288 == 0) {
+        if (mode == "city-life" && f % 288 == 0 && !w.towns.empty() && !w.towns[0].houses.empty()) {
             auto &t = w.towns[0];
             a.focus(t.houses[(f / 288 * 5) % t.houses.size()].pos, 33 + f / 288 % 2 * 10);
         }

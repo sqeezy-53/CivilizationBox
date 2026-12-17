@@ -162,7 +162,8 @@ void building(QImage &im, int r, int k, int variant = 0) {
         sun = 0xb584b3;
     }
     int h = k == Library || k == School ? 16 : k == Store ? 8 : 10 + variant / 4;
-    int y = 28 - h;
+    if(variant>=16 && k==House)h=17;
+ int y = 28 - h;
     p.box(3, y, 22, h + 2, ink);
     p.box(4, y, 20, h, side);
     p.box(4, y, 13, h, wall);
@@ -175,7 +176,12 @@ void building(QImage &im, int r, int k, int variant = 0) {
         p.box(x, 21, 2, 3, 0xffc15c);
         p.dot(x, 21, light);
     }
-    if (k == Workshop || k == House || k == Mill) {
+    if(variant>=16 && k==House){
+ p.box(3,18,22,2,ink);p.box(4,18,20,1,side);
+ for(int x:{5,11,17}){p.box(x,13,5,5,ink);p.box(x+1,14,3,3,light);p.box(x+2,14,1,3,side);}
+ p.box(5,29,18,2,0x939198);
+ }
+ if (k == Workshop || k == House || k == Mill) {
         p.box(19, y - 9, 4, 9, ink);
         p.box(20, y - 8, 3, 8, 0x91634e);
         p.box(18, y - 10, 6, 2, 0xd39166);
@@ -218,7 +224,7 @@ void building(QImage &im, int r, int k, int variant = 0) {
         p.box(10, 0, 7, 3, sun);
         p.box(10, 3, 5, 1, roof);
     }
-    if (k == Mill)
+    if (k == Mill && !variant)
         for (int j = 0; j < 4; j++) {
             p.translate(10, 14);
             p.rotate(90);
@@ -525,9 +531,9 @@ QImage Art::terrain(const World &w, int layer) {
     return im;
 }
 const QImage &Art::facade(int race, int kind, int seed, int level) {
-    int v = (hash32(seed) % 8) + (level > 1 ? 8 : 0);
+    int v = (hash32(seed) % 8) + (level>=3?16:level>1?8:0);
     auto &result = variants[race][kind][v];
     if (result.isNull())
-        building(result, race, kind, v);
+        building(result, race, kind, kind==Mill && !v ? 1:v);
     return result;
 }

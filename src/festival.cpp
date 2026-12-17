@@ -23,7 +23,7 @@ void Game::camera(double dt) {
                 }
         if (mode == 2)
             for (auto &l : w.links)
-                if (l.sea) {
+                if (l.sea && l.leg>=0 && l.leg<int(l.route.size())) {
                     p = l.route[l.leg];
                     break;
                 }
@@ -34,10 +34,15 @@ void Game::camera(double dt) {
         } else if (p < 0 && !w.towns.empty())
             p = w.towns[(scene / 4 + mode) % w.towns.size()].pos;
         if (p >= 0) {
-            focus(p, mode == 0 ? 43 : mode == 2 ? 17 : 28);
+            scenePoint=p;target=mode==0?43:mode==2?17:28;
+ if(scene==1)focus(p,target);
         }
     }
-    if (watchWar < 0 || watchWar >= int(w.wars.size()) || following)
+    if(cinema && !following && scenePoint>=0){
+ double ease=1-exp(-dt*2.);
+ cx+=(scenePoint%w.n+.5-cx)*ease;cy+=(scenePoint/w.n+.5-cy)*ease;
+ }
+ if (watchWar < 0 || watchWar >= int(w.wars.size()) || following)
         return;
     auto &c = w.wars[watchWar];
     int p = viewMode == 2 ? w.towns[c.b].pos : viewMode == 1 || c.end >= 0 ? w.towns[c.a].pos : c.grove;

@@ -102,7 +102,7 @@ struct Game : QWidget {
     void story();
     void camera(double dt);
     int watchWar=-1,viewMode=0,fill=100,pickRealm=-1;
-    bool cinema=false;
+    bool cinema=false;int scenePoint=-1; QHash<int,bool> animalLeft;
     double cut=0;
     int scene=0;
     QString relation(int i) const;

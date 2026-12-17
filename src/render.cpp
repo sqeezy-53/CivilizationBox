@@ -165,7 +165,7 @@ void Game::render() {
                         scale *= .64;
                     if (z > 12)
                         pt.rx() += sin(clock * 1.4 + p) * .04 * z;
-                    stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
+                    if(!t.tree() || z<10)stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
                 } else if (t.qty && z > 8) {
                     if (t.ore == Gems)
                         stampImage(art.gem, pt, z * .66);

@@ -127,7 +127,7 @@ void Game::start(World &&world) {
     redo.clear();
     stroke.clear();
     particles.clear();
-    facing.clear();
+    facing.clear();animalLeft.clear();scenePoint=-1;
     actorHits.clear();
     controlPrev = -1;
     stamp.clear();
@@ -286,7 +286,7 @@ void Game::apply(int p) {
                 int j = w.offset(p, w.rnd(2 * radius + 1) - radius, w.rnd(2 * radius + 1) - radius);
                 w.spawn(j >= 0 && w.map[j].land() ? j : p, race);
             }
-        lesson(2);
+        w.assignBuildings();lesson(2);
         return;
     }
     if (tool >= AnimalTool) {
@@ -319,7 +319,7 @@ void Game::apply(int p) {
             if (best >= 0) {
                 auto &h = t.houses[best];
                 h.level++;
-                t.b[h.kind]++;
+                t.b[h.kind]++;w.assignBuildings();
             } else
                 toastMsg(tr2("Нет доступных улучшений", "No upgrade available"));
         }

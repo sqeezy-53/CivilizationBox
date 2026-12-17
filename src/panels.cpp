@@ -91,7 +91,7 @@ void Game::modal() {
     case About:
         icon({x + 390., y + 81., 100, 100}, art.logo);
         text({double(x), y + 187., 880, 58}, "Civilization Box", 35, gold(), Qt::AlignCenter, true);
-        text({double(x), y + 242., 880, 36}, "1.0.0-rc4   ·   C++20   /   Qt 6   ·   GPL-3.0", 16, mint());
+        text({double(x), y + 242., 880, 36}, "1.0.0-rc4   ·   The Living World   ·   C++20   /   Qt 6   ·   GPL-3.0", 16, mint());
         text({x + 95., y + 304., 690, 130},
              tr2("Нарисуйте берега, поселите несколько народов и наблюдайте за сменой поколений. Поселения "
                  "сами распределяют работу, строят дома, исследуют технологии и торгуют. Откройте летопись, "
@@ -1032,7 +1032,7 @@ void Game::inspector() {
                     word("Лагерь|Деревня|Большая деревня|Город|Метрополия|Столица",
                          "Camp|Village|Large village|Town|City|Capital", t.level()),
                     flag(w.color(t.realm)));
-                row(metric(0), num(t.count) + " / " + num(t.beds()));
+                row(metric(0),num(t.count));row(tr2("Мест в домах","House beds"),num(t.beds()-14));row(tr2("Без дома","Unhoused"),num(t.homeless));
                 row(tr2("Основано", "Founded"), num(t.born / Year + 1));
                 row(tr2("Строят", "Building"), t.plan < 0 ? "—" : building(t.plan));
                 if (w.towns[t.realm].state)

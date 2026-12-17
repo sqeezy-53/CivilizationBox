@@ -294,7 +294,7 @@ struct World {
     vector<int> street(int a, int b, bool bridge) const;
     int approach(Person &, int dest, int reach = 0);
     vector<Person> people;
-    vector<Ancestor> dead;
+    vector<Ancestor> dead; QHash<int,int> familyIndex;
     vector<Beast> beasts;
     vector<Town> towns;
     vector<Link> links;
