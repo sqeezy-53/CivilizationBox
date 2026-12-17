@@ -1,0 +1,349 @@
+Test project CivilizationBox/build
+      Start  1: mechanics
+ 1/11 Test  #1: mechanics ........................   Passed    0.82 sec
+      Start  2: gui
+ 2/11 Test  #2: gui ..............................   Passed    7.45 sec
+      Start  3: rc2_migration
+ 3/11 Test  #3: rc2_migration ....................   Passed    0.05 sec
+      Start  4: rc3_migration
+ 4/11 Test  #4: rc3_migration ....................   Passed    0.05 sec
+      Start  5: rc4_migration
+ 5/11 Test  #5: rc4_migration ....................   Passed    0.05 sec
+      Start  6: qwen_migration
+ 6/11 Test  #6: qwen_migration ...................   Passed    0.05 sec
+      Start  7: rc1_synthetic
+ 7/11 Test  #7: rc1_synthetic ....................   Passed    0.05 sec
+      Start  8: living_world_migration
+ 8/11 Test  #8: living_world_migration ...........   Passed    0.05 sec
+      Start  9: gameplay_migration
+ 9/11 Test  #9: gameplay_migration ...............   Passed    0.05 sec
+      Start 10: politics
+10/11 Test #10: politics .........................   Passed    0.57 sec
+      Start 11: political_session
+11/11 Test #11: political_session ................   Passed    2.94 sec
+
+100% tests passed out of 11
+
+Total Test time (real) =  12.16 sec
+
+Individual PASS lines in CTest log (including repetitions)
+302
+PASS deterministic generation
+PASS bounds
+PASS land path
+PASS channel blocks land and allows sailing
+PASS autonomous settlement and state
+PASS needs and couples
+PASS jobs
+PASS paid construction
+PASS production and consumption
+PASS trade
+PASS technology and diplomacy
+PASS birth and ancestry
+PASS round trip
+PASS deterministic continuation
+PASS corrupt save isolation
+PASS file save
+PASS backup
+PASS world rules
+PASS death
+PASS wood shortage blocks building
+PASS building debits material and time
+PASS disable science, births, states
+PASS global temperature
+PASS flood raises humidity
+PASS eruption changes terrain
+PASS population cap
+PASS invalid position rejected
+PASS duplicate id rejected
+PASS negative stock rejected
+PASS independence from unrest
+PASS trade disabled
+PASS trade conserves wood
+PASS cargo waits for ship
+PASS save during voyage
+PASS unload at destination
+PASS hunger switch clears starvation
+PASS ocean has no settlers
+PASS animal habitat
+PASS repeatable continents
+PASS seed changes geography
+PASS sea trade on archipelago
+PASS traits inherited from parents
+PASS walk around buildings
+PASS resident detour reaches goal
+PASS no arrivals on tree trunks
+PASS no mass crowd at city start or during commutes
+PASS town movement stays off roofs
+PASS three kingdoms
+PASS reciprocal alliance
+PASS ally cannot be challenged
+PASS dissolve alliance
+PASS friendship
+PASS start conflict
+PASS conflict consumes food
+PASS save active war
+PASS armistice and recovery
+PASS peace enforced on tick
+PASS merge
+PASS restore independence
+PASS peaceful law
+PASS alliances prohibited
+PASS border settlement
+PASS living ruler
+PASS royal succession
+PASS mill produces flour
+PASS bake from flour
+PASS sea blocks influence
+PASS restore previous world
+PASS street detours around house
+PASS imperial crisis leads to secession
+PASS peaceful scenario
+PASS fixed borders
+PASS nine relatives and seven beds
+PASS farm has six jobs
+PASS full family house skipped
+PASS one vacancy at nonzero index
+PASS last vacancy reserved exactly once
+PASS vacancy after departure
+PASS only constructed homes count
+PASS upgraded capacity in town total
+PASS no recovery on way home
+PASS recovery after entering
+PASS CBOX007 indoor state
+PASS leave after sleep
+PASS eviction and closed workplace
+PASS tree blocks movement
+PASS path around tree
+PASS actual citizens at event
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS participant identity
+PASS real citizens en route
+PASS load mid march
+PASS campaign lasts through engagement
+PASS participants return without duplication
+PASS load returning party
+PASS return to civilian tasks
+PASS instant blast centre, injured rim, wildlife and control
+PASS house index remap and outside radius intact
+PASS paused blast save
+PASS no replay of instant damage
+PASS fire starts at house and tree
+PASS save while fire advancing
+PASS fire reaches store, consumes goods, stops at road after reload
+PASS extinguish without resurrection
+PASS flood blocks road, removes farm and spares high ground
+PASS drainage restores ground without undoing losses
+PASS no immediate drought losses
+PASS drought drains food over time, lowers morale and preserves buildings
+PASS capital wiped out remains loadable
+PASS create from preview
+PASS paint land
+PASS paint water
+PASS undo
+PASS redo
+PASS place while paused
+PASS run time, build, govern
+PASS manual save and reload
+PASS resume from title
+PASS cursor anchored zoom
+PASS visible resident under cursor
+PASS inspect visible sprite by clicking
+PASS family tab
+PASS life tab
+PASS possession
+PASS pedestrian path planned
+PASS reach destination on pause
+PASS manual step stays put on release
+PASS speed shortcut
+PASS release possession
+PASS hide toolbar
+PASS restore toolbar
+PASS return to inspect shortcut
+PASS city inventory tab
+PASS city technology tab
+PASS political map
+PASS Russian labels
+PASS English labels
+PASS world search
+PASS asynchronous generation
+PASS settings persisted
+PASS automatic save
+PASS UI swallows world clicks
+PASS edge-safe copy and paste
+PASS four player camps become kingdoms
+PASS inhabited house in player village
+PASS declare through council
+PASS supply losses on map
+PASS save at 50x and resume
+PASS sign peace through council
+PASS exact year skip
+PASS cancel skip
+PASS kingdoms demo war
+PASS follow first army
+PASS armies still in conflict
+PASS return finished on map
+PASS rename realm in inspector and reload
+PASS open realm from results
+PASS find home
+PASS find workplace
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS blast crater
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS quake ridge
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS blizzard cold
+PASS restore event
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS flood centre
+PASS water recedes
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS island emerges
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS volcano centre
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS meteor deposit
+PASS select disaster via dock
+PASS event scheduled
+PASS recover active event
+PASS effect completes after load
+PASS dry soil
+PASS bloom
+PASS crystal grove with ore
+PASS powers round trip
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS directional fauna art
+PASS activity labels off by default
+PASS reload player-built village
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 98 residents 15 -> 5 buildings 2 -> 0 deaths 10 destroyed 2 food 25
+PASS population and buildings lost
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 98 residents 6 buildings 4
+PASS village starts rebuilding after blast
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+PASS meteor delay
+impact 91 residents 124 -> 38 buildings 58 -> 33 deaths 87 destroyed 25 food 249
+PASS population and buildings lost
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 91 residents 46 buildings 33
+PASS survivors upgrade homes after meteor
+after 720 ticks 91 residents 117 buildings 35
+PASS new construction after meteor
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 92 residents 124 -> 64 buildings 58 -> 35 deaths 65 destroyed 23 food 229
+PASS lava destroys neighbourhood
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 92 residents 75 buildings 36
+PASS plaza relocated off lava
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 93 residents 124 -> 77 buildings 58 -> 45 deaths 48 destroyed 14 food 219
+PASS flood washes away homes
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 93 residents 89 buildings 40
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 99 residents 124 -> 112 buildings 58 -> 55 deaths 12 destroyed 3 food 204
+PASS physical structure destroyed
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 99 residents 136 buildings 55
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 94 residents 124 -> 130 buildings 58 -> 58 deaths 0 destroyed 0 food 306
+PASS crop losses logged
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 94 residents 149 buildings 58
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 102 residents 124 -> 122 buildings 58 -> 57 deaths 2 destroyed 1 food 45
+PASS physical structure destroyed
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 102 residents 143 buildings 60
+PASS dock selects populated scenario tool
+PASS click lands at preview centre
+impact 100 residents 124 -> 125 buildings 58 -> 58 deaths 0 destroyed 0 food 65
+PASS crop losses logged
+PASS damage survives load
+PASS post disaster simulation stable
+after 90 ticks 100 residents 144 buildings 58
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree pixels stable with effects on
+PASS tree visible inside sampled region
+PASS A city transfer and identity
+PASS B absorption
+PASS C multiple cities
+PASS D relocated capital and alliances
+PASS E no change
+PASS F independence
+PASS G reload
+PASS H idempotent
+PASS I autonomous conquest
+PASS fragmentation
+PASS invalid ownership rejected
+PASS laws, expired claims and new identities
+PASS war session offscreen

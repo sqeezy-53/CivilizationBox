@@ -1,0 +1,6 @@
+worlds CivilizationBox/../../work/disaster-release/data/CivilizationBox-QA/worlds settings work/disaster-release/config/CivilizationBox-QA/settings.ini
+saved day 52 people 876
+platform wayland audio 1 continued to 65 frames 213 ms 3394 width 1920 height 1080
+worlds CivilizationBox/../../work/disaster-release/data/CivilizationBox-QA/worlds settings work/disaster-release/config/CivilizationBox-QA/settings.ini
+resumed day 52 people 876
+platform wayland audio 0 continued to 66 frames 220 ms 3529 width 1920 height 1080

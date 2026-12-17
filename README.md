@@ -1,5 +1,7 @@
 # Civilization Box · 1.0.0-rc4 · The Living World
 
+[Бедствия, потери и восстановление городов](DISASTERS.md) · [Кадры игры](screenshots/disasters)
+
 [Kingdoms & War Overhaul — договоры, архив и проверочные миры](RC4_WAR_OVERHAUL.md) · [Сохранения](demos/kingdoms)
 
 [Обновление Gameplay Overhaul и управление](GAMEPLAY_OVERHAUL.md) · [Наблюдение за армией](screenshots/gameplay/army.png)
