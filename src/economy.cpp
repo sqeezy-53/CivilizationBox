@@ -43,7 +43,13 @@ void World::work(Person &a, Town &t) {
         return;
     }
     a.act = Working;
-    if (a.goal < 0 || !map[a.goal].land() || (a.job == Builder && t.site >= 0 && a.goal != t.site)) {
+    int jobSite = t.site;
+    if (a.job == Builder && !t.homeless && (t.site < 0 && t.labor >= 12)) {
+        int lamp = lampTask(a.town);
+        if (lamp >= 0 && lamp != a.avoid)
+            jobSite = lamp;
+    }
+    if (a.goal < 0 || !map[a.goal].land() || (a.job == Builder && jobSite >= 0 && a.goal != jobSite)) {
         a.goal = t.pos;
         a.taskEnd = 0;
         int best = -100;
@@ -79,14 +85,14 @@ void World::work(Person &a, Town &t) {
                     }
                 }
         }
-        if (a.job == Builder && t.site >= 0)
-            a.goal = t.site;
+        if (a.job == Builder && jobSite >= 0)
+            a.goal = jobSite;
         if (a.job != Miner && a.job != Logger && a.workplace >= 0 && a.workplace < int(t.houses.size()) &&
             t.houses[a.workplace].profession() == a.job && t.houses[a.workplace].pos != a.avoid &&
             (a.job != Farmer || rnd(4) != 0))
             a.goal = t.houses[a.workplace].pos;
     }
-    int reach = map[a.goal].tree() || map[a.goal].road == 3 || a.goal == t.site ? 1 : 0;
+    int reach = map[a.goal].tree() || map[a.goal].road == 3 || a.goal == jobSite ? 1 : 0;
     if (dist(a.pos, a.goal) > reach) {
         a.pos = approach(a, a.goal, reach);
         if (a.pos == a.prev)
@@ -133,7 +139,7 @@ void World::work(Person &a, Town &t) {
     case Farmer: {
         int value = (u.f * 2 + u.m) / 3 + (t.b[Farm] ? 25 : 0) + (t.knows(Agriculture) ? 13 : 0) +
                     (a.race == 1 ? 14 : 0) + t.b[Well] * 8 +
-                    (weather == 1   ? 16
+                    (wetSky()       ? 16
                      : weather == 3 ? -35
                                     : 0);
         if (temp(a.pos) < 8 || temp(a.pos) > 94)
@@ -176,12 +182,14 @@ void World::work(Person &a, Town &t) {
         }
         break;
     case Builder:
+        if (resource != t.site && installLamp(a.town, resource))
+            break;
         if (t.site >= 0 && dist(a.pos, t.site) > 1)
             break;
         t.labor += power + (t.knows(Engineering) ? 2 : 0) + (a.trait == 11);
         break;
     case Fisher:
-        if (t.b[Port] && weather != 2 && std::any_of(t.houses.begin(), t.houses.end(), [&](auto &h) {
+        if (t.b[Port] && !snowfall() && std::any_of(t.houses.begin(), t.houses.end(), [&](auto &h) {
                 return h.kind == Port && dist(a.pos, h.pos) <= 1;
             }))
             carry(Fish, power + 1);
@@ -625,7 +633,7 @@ void World::sail(Link &l) {
     if (l.docked() && day % 12 != 1)
         return;
     int pace = from.knows(Transit) ? 3 : 2;
-    if (weather == 4)
+    if (weather == 4 || weather == Thunderstorm)
         pace = 1;
     l.leg = clamp(l.leg + l.direction * pace, 0, int(l.route.size()) - 1);
     if (l.leg != 0 && l.leg != int(l.route.size()) - 1)

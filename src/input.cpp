@@ -230,6 +230,8 @@ void Game::inspectAt(int p) {
     if (inspect == Citizen)
         return;
     // A neighbouring building's click radius must not swallow a visible vein.
+    if (w.lampAt(p))
+        return;
     if (p >= 0 && p < int(w.map.size()) && w.map[p].qty && !w.map[p].road && !w.map[p].water())
         return;
     for (int i = 0; i < int(w.towns.size()); i++) {
@@ -386,8 +388,7 @@ void Game::apply(int p) {
     if (tool == Cleanse)
         w.clearHazards(p, radius);
     if (tool == Rain || tool == Blizzard || tool == Cloud || tool == Aura) {
-        w.weather = tool == Rain ? 1 : tool == Blizzard ? 2 : tool == Cloud ? 4 : 5;
-        w.event(Climate, -1, w.weather, p);
+        w.setSky(tool == Rain ? Drizzle : tool == Blizzard ? Snowstorm : tool == Cloud ? Overcast : AuroraSky, 9, p);
         if (tool == Aura || tool == Cloud)
             return;
     }

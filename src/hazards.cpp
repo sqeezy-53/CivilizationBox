@@ -105,6 +105,7 @@ void World::impact(const Hazard &h) {
             vents.erase(vents.begin());
         vents.push_back(h.pos);
     }
+    if(!phase && !dry && !frost)breakLights(h.pos,r);
     QSet<int> front, hot, ruined, exposed;
     QHash<int, int> harm;
     if (fire) {

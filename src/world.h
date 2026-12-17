@@ -317,7 +317,29 @@ struct Recede {
     int pos, until, kind;
     Tile before, after;
 };
+// Values 0..5 are also used in old chronicle entries.
+enum Sky { Fair, Drizzle, Flurries, DrySpell, Downpour, AuroraSky, Overcast, Thunderstorm, Snowstorm, Mist };
+struct Lantern {
+    int pos, town, radius, state; // -1 damaged, 0 planned, 1 complete
+};
 struct World {
+    vector<Lantern> lamps;
+    vector<u8> illumination, snow;
+    int weatherStart = 0, weatherEnd = 0, nextWeather = 0, wind = 0;
+    bool night() const { return day % Year >= 13 && day % Year < 36; }
+    bool lit(int p) const { return night() && !illumination.empty() && illumination[p]; }
+    bool snowfall() const { return weather == Flurries || weather == Snowstorm; }
+    bool wetSky() const { return weather == Drizzle || weather == Downpour || weather == Thunderstorm; }
+    int localTemp(int p) const { return map[p].t + climate + array<int, 4>{0, 10, -3, -16}[season()] - 35; }
+    int snowDepth(int p) const { return snow.empty() ? 0 : snow[(p / n / 8) * ((n + 7) / 8) + (p % n / 8)]; }
+    void forecast();
+    void setSky(int kind, int length, int pos = -1);
+    void streets();
+    void relight();
+    int lampTask(int town) const;
+    bool installLamp(int town, int p);
+    const Lantern *lampAt(int p) const;
+    void breakLights(int p, int radius);
     vector<Hazard> hazards;
     vector<Recede> temporary;
     vector<int> vents;
@@ -419,9 +441,9 @@ struct World {
     int season() const { return rules[Seasons] ? (day / 12 + seasonOffset) % 4 : seasonOffset % 4; }
     int temp(int p) const {
         return map[p].t + climate + array<int, 4>{0, 10, -3, -16}[season()] +
-               (weather == 3   ? 12
-                : weather == 2 ? -10
-                               : 0);
+               (weather == 3 ? 12
+                : snowfall() ? -10
+                             : 0);
     }
     int near(int p, int radius, int race = -1) const;
     int suitable(int p, int r, int radius);

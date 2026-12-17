@@ -46,7 +46,8 @@ QString Game::season() const {
     return word("Весна|Лето|Осень|Зима", "Spring|Summer|Autumn|Winter", w.season());
 }
 QString Game::climate() const {
-    return word("Ясно|Дождь|Снег|Засуха|Ливень|Сияние", "Clear|Rain|Snow|Drought|Downpour|Aurora", w.weather);
+    return word("Ясно|Дождь|Снег|Засуха|Ливень|Сияние|Облачно|Гроза|Метель|Туман",
+                "Clear|Rain|Snow|Drought|Downpour|Aurora|Cloudy|Storm|Blizzard|Fog", w.weather);
 }
 QString Game::toolName(int i) const {
     if (i >= Pop && i <= Wildfire)
@@ -109,8 +110,8 @@ QString Game::eventText(const Event &e) const {
     if (e.kind == Record || e.kind == Crowned)
         x += " · " + num(e.arg);
     if (e.kind == Climate)
-        x += " · " +
-             word("Ясно|Дождь|Снег|Засуха|Ливень|Сияние", "Clear|Rain|Snow|Drought|Downpour|Aurora", e.arg);
+        x += " · " + word("Ясно|Дождь|Снег|Засуха|Ливень|Сияние|Облачно|Гроза|Метель|Туман",
+                          "Clear|Rain|Snow|Drought|Downpour|Aurora|Cloudy|Storm|Blizzard|Fog", e.arg);
     if ((e.kind == WarStarted || e.kind == WarEnded || e.kind == Alliance || e.kind == Dispute ||
          e.kind == Treaty || e.kind == Union || e.kind == Expedition || e.kind == Resettle) &&
         e.arg >= 0 && e.arg < int(w.towns.size()))

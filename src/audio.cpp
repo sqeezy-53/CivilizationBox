@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "world.h"
 #include <QtMultimedia/QAudioDevice>
 #include <QtMultimedia/QMediaDevices>
 #include <cmath>
@@ -39,8 +40,22 @@ void Audio::stream(const std::array<int, 5> &v, int weather, bool water) {
         seed = seed * 1664525u + 1013904223u;
         double white = seed / 2147483648. - 1;
         noise = .98 * noise + .02 * white;
-        double env =
-            noise * (water ? .83 : .44) * (.75 + .25 * sin(t * 1.1)) + (weather == 1 ? .09 * white : 0);
+        rain += ((weather == Thunderstorm || weather == Downpour ? 1.
+                  : weather == Drizzle                           ? .42
+                                                                 : 0.) -
+                 rain) *
+                .000048;
+        wind += ((weather == Snowstorm || weather == Thunderstorm ? 1.
+                  : weather == Overcast                           ? .23
+                                                                  : 0.) -
+                 wind) *
+                .00003;
+        low += .005 * (noise - low);
+        rumble *= .999978;
+        amb += (v[2] - amb) * .0004;
+        double env = noise * (water ? .83 : .44) * (.75 + .25 * sin(t * 1.1)) +
+                     rain * (.16 * white + .63 * noise) + wind * low * (1.9 + .7 * sin(.73 * t)) +
+                     rumble * (low * 5 + .09 * sin(257 * t));
         if (fmod(t, 13) < .28)
             env += .07 * sin(6.283185 * (1850 + 800 * fmod(t, 13)) * fmod(t, 13)) * sin(fmod(t, 13) * 11.22);
         double fx = left > 0 ? .25 *
@@ -58,7 +73,8 @@ void Audio::stream(const std::array<int, 5> &v, int weather, bool water) {
         }
         if (left > 0)
             left--;
-        auto value = qint16((v[1] * music + v[2] * env + v[tone == 1 ? 4 : 3] * fx) * v[0] * 2.2);
+        auto value = qint16(
+            clamp((v[1] * music + amb * env + v[tone == 1 ? 4 : 3] * fx) * v[0] * 2.2, -32000., 32000.));
         buf[i * 2] = buf[i * 2 + 1] = value;
     }
     io->write(reinterpret_cast<char *>(buf), n * 4);

@@ -953,9 +953,17 @@ void Game::inspector() {
     }
     if (inspect == Cell) {
         auto &t = w.map[selected];
-        head2(t.qty ? resource(t.ore) : biome(t.g), t.qty     ? &art.deposit(t, selected)
-                                                    : t.plant ? &art.plants[t.plant]
-                                                              : nullptr);
+        if (auto l = w.lampAt(selected)) {
+            head2(tr2("Фонарь", "Street lamp"), &art.post[l->state + 1]);
+            row(tr2("Состояние", "Status"), l->state < 0 ? tr2("Повреждён", "Damaged")
+                                            : !l->state  ? tr2("План", "Planned")
+                                            : w.night()  ? tr2("Горит", "Lit")
+                                                         : tr2("Выключен", "Off"));
+            row(tr2("Радиус", "Radius"), num(l->radius));
+        } else
+            head2(t.qty ? resource(t.ore) : biome(t.g), t.qty     ? &art.deposit(t, selected)
+                                                        : t.plant ? &art.plants[t.plant]
+                                                                  : nullptr);
         if (t.qty) {
             row(tr2("Осталось", "Remaining"), num(t.qty), gold());
             row(tr2("Местность", "Terrain"), biome(t.g));

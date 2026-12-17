@@ -135,6 +135,8 @@ void Game::begin(int which) {
 void Game::step(double dt) {
     clock += dt;
     frame++;
+    if (playing && w.weather == Thunderstorm && w.day - w.weatherStart == 3 && acc < .05 && audio.rumble < .1)
+        audio.rumble = 1;
     audio.stream(opt.vol, playing ? w.weather : 0,
                  playing && w.map[w.at(clamp(int(cx), 0, w.n - 1), clamp(int(cy), 0, w.n - 1))].water());
     if (pending.valid()) {

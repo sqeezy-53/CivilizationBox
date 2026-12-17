@@ -131,7 +131,7 @@ void World::citizens() {
             }
         }
         a.mood = clamp(
-            99 - a.hunger / 2 - t.unrest / 2 -
+            99 + (lit(a.pos) ? 4 : 0) - a.hunger / 2 - t.unrest / 2 -
                 (map[a.pos].g == Desert && map[a.pos].m == 0 && !hazards.empty() &&
                          std::any_of(hazards.begin(), hazards.end(),
                                      [&](auto &h) { return h.kind == Drought && dist(a.pos, h.pos) <= h.r; })
@@ -425,7 +425,7 @@ void World::ecology() {
             t.f = max(55, int(t.f));
             mark(p);
         }
-        if (weather == 1 || weather == 4)
+        if (wetSky())
             t.m = min(100, t.m + 7);
         if (weather == 3)
             t.m = max(0, t.m - 6);
@@ -601,13 +601,8 @@ void World::disaster(int p, bool lava) {
 void World::tick() {
     day++;
     advanceHazards();
-    if (day % 12 == 1 && rules[Weather]) {
-        weather = rnd(10) < 5 ? 0 : season() == 3 ? 2 : 1 + rnd(5);
-        if (weather)
-            event(Climate, -1, weather);
-    }
-    if (!rules[Weather])
-        weather = 0;
+    forecast();
+    streets();
     if (rules[Weather] && day % Year == 1) {
         for (int i = 0; i < 256; i++) {
             int p = rnd(n * n);

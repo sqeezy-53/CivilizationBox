@@ -26,6 +26,42 @@ int diagnostics(Game &a, QString dir) {
         if (!pass)
             exit(4);
     };
+    if (qEnvironmentVariableIsSet("CBOX_SKY_CHECK")) {
+        a.clean = true;
+        if (!QCoreApplication::arguments().contains("--no-audio"))
+            a.audio.init();
+        for (int mode : {0, 4}) {
+            World demo;
+            demo.scenario(mode);
+            while (demo.day < (mode ? 5 * Year : 0) || demo.day % Year != 24)
+                demo.tick();
+            a.start(std::move(demo));
+            a.rate = 0;
+            a.clean = true;
+            a.focus(a.w.towns.front().pos, 32);
+            a.zoom = a.target;
+            a.w.weather = Fair;
+            shot(mode ? "city" : "village");
+        }
+        for (int kind : {Downpour, Thunderstorm, Snowstorm}) {
+            if (kind == Snowstorm)
+                for (auto &u : a.w.map)
+                    u.t = 8;
+            a.w.setSky(kind, 10);
+            for (int i = 0; i < 3; i++) {
+                a.w.day++;
+                a.w.forecast();
+            }
+            for (int i = 0; i < 24; i++) {
+                a.motionTime += .02;
+                a.step(.02);
+                QTest::qWait(16);
+            }
+            shot(kind == Snowstorm ? "snow" : kind == Thunderstorm ? "storm" : "rain");
+        }
+        std::cout << "Audio device " << bool(a.audio.io) << " samples " << a.audio.phase << std::endl;
+        return 0;
+    }
     auto item = [&](QString s) {
         paint();
         for (auto &r : a.regions)

@@ -461,6 +461,18 @@ void building(QImage &im, int r, int k, int variant = 0, bool alternate = false)
 }
 } // namespace
 Art::Art() {
+    for (int i = 0; i < 3; i++) {
+        Pixel p(post[i], 12, 24);
+        p.box(3, 17, 7, 3, ink);
+        p.box(5, i == 2 ? 6 : 13, 3, i == 2 ? 12 : 5, ink);
+        p.box(5, 14, 1, 4, 0xa46e42);
+        if (i == 2) {
+            p.box(2, 2, 9, 7, ink);
+            p.box(4, 3, 5, 5, 0xa98450);
+            p.box(4, 1, 5, 1, 0xc17b46);
+        } else
+            p.box(3, 12, 6, 2, i ? 0xffcd6b : 0xae4934);
+    }
     // Sub-tile detail is sampled once per patch, in world coordinates.
     for (int v = 0; v < 32; v++) {
         Pixel p(meadow[v], 24, 24);

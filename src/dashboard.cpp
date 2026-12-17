@@ -119,7 +119,7 @@ void Game::dashboard() {
          tr2("Год ", "Year ") + num(w.day / Year + 1) + "   ·   " + season() + " " + num(w.day % 12 + 1) +
              "/12",
          15, gold(), Qt::AlignLeft | Qt::AlignVCenter, true);
-    emblem({left + 67, 46, 16, 16}, w.weather == 1 || w.weather == 4 || w.weather == 2 ? 11 : 10);
+    emblem({left + 67, 46, 16, 16}, w.wetSky() || w.snowfall() ? 11 : 10);
     text({left + 89, 40, 145, 27},
          climate() + " · " + (rate ? QString::number(speeds[rate]) + "×" : tr2("Пауза", "Paused")), 13,
          muted(), Qt::AlignLeft | Qt::AlignVCenter);

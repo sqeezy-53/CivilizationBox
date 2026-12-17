@@ -4,6 +4,7 @@ namespace {
 struct Archive {
     QByteArray buf;
     qsizetype pos = 0;
+    bool atmosphere = true;
     bool population = true;
     bool political = true, expanded = true;
     bool modern = true, living = true, housing = true;
@@ -165,6 +166,11 @@ struct Archive {
                     if (population)
                         for (auto &t : w.towns)
                             field(t.frame);
+                    if (atmosphere) {
+                        fields(w.weatherStart, w.weatherEnd, w.nextWeather, w.wind);
+                        list(w.lamps, 65536);
+                        list(w.snow, 65536);
+                    }
                 }
             }
         }
@@ -172,8 +178,19 @@ struct Archive {
 };
 } // namespace
 bool World::valid() const {
+    if (n <= 0 || n > 2048 || (!snow.empty() && snow.size() != size_t((n + 7) / 8) * ((n + 7) / 8)) ||
+        weatherStart < 0 || weatherStart > day || weatherEnd < 0 || weatherEnd > 100000100 ||
+        nextWeather < 0 || nextWeather > 100000100 || wind < -100 || wind > 100)
+        return false;
+    QSet<int> posts;
+    for (auto &l : lamps) {
+        if (l.pos < 0 || l.pos >= n * n || l.town < 0 || l.town >= int(towns.size()) || l.radius < 1 ||
+            l.radius > 6 || l.state < -1 || l.state > 1 || posts.contains(l.pos))
+            return false;
+        posts.insert(l.pos);
+    }
     if (n < 128 || n > 2048 || (n & (n - 1)) || n != cfg.size || int(map.size()) != n * n || cfg.preset < 0 ||
-        cfg.preset > 10 || day < 0 || day > 100000000 || weather < 0 || weather > 5 || cap < 1 ||
+        cfg.preset > 10 || day < 0 || day > 100000000 || weather < 0 || weather > Mist || cap < 1 ||
         cap > 50000 || fast < 1 || fast > 5 || seasonOffset < 0 || seasonOffset > 3 || climate < -100 ||
         climate > 100 || next < 1 || next > 1000000000)
         return false;
@@ -319,13 +336,13 @@ QByteArray World::pack() const {
     if (!a.ok)
         return {};
     auto data = qCompress(a.buf, 2);
-    return "CBOX008" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
+    return "CBOX009" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
 }
 bool World::unpack(const QByteArray &b) {
     if (b.size() < 44 || b.size() > 96000000 ||
         (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") &&
          !b.startsWith("CBOX004") && !b.startsWith("CBOX005") && !b.startsWith("CBOX006") &&
-         !b.startsWith("CBOX007") && !b.startsWith("CBOX008")) ||
+         !b.startsWith("CBOX007") && !b.startsWith("CBOX008") && !b.startsWith("CBOX009")) ||
         qFromBigEndian<U>(b.constData() + 39) > 96000000)
         return false;
     auto data = b.mid(39);
@@ -333,7 +350,8 @@ bool World::unpack(const QByteArray &b) {
         return false;
     Archive a;
     a.read = true;
-    a.population = b.startsWith("CBOX008");
+    a.atmosphere = b.startsWith("CBOX009");
+    a.population = a.atmosphere || b.startsWith("CBOX008");
     a.political = a.population || b.startsWith("CBOX007");
     a.expanded = a.political || b.startsWith("CBOX006");
     a.housing = a.expanded || b.startsWith("CBOX005");
@@ -345,6 +363,11 @@ bool World::unpack(const QByteArray &b) {
     a.process(w);
     if (!a.ok || a.pos != a.buf.size() || !w.valid())
         return false;
+    if (!a.atmosphere && w.weather) {
+        w.weatherStart = w.day;
+        w.weatherEnd = w.day + 6;
+    }
+    w.relight();
     if (!a.modern) {
         for (auto &l : w.links) {
             int x = w.towns[l.a].realm, y = w.towns[l.b].realm;

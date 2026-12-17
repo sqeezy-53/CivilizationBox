@@ -5,6 +5,7 @@ struct Audio {
     std::unique_ptr<QAudioSink> out;
     QIODevice *io = nullptr;
     double noise = 0, phase = 0;
+    double rain = 0, wind = 0, rumble = 0, low = 0, amb = 0;
     int tone = 0, left = 0;
     unsigned seed = 99;
     void init();

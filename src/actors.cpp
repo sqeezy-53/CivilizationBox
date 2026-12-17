@@ -87,7 +87,7 @@ void Game::actors() {
             }
             g->fillRect(QRectF(pt.x() + z * .37, pt.y() - 1.85 * z, z * .26, z * .26), rgb(0xfff0c2));
         }
-        bool developed = t.epoch() >= 3 || t.count > 80;
+
         for (auto &h : t.houses) {
             auto b = screen(h.pos);
             double size = max(5., z * (2.08 + .14 * h.level));
@@ -113,15 +113,7 @@ void Game::actors() {
                                                height * z / 16),
                                         rgb(c));
                         };
-                        if (developed) {
-                            part(-1, -5, 2, 11, 0x44333b);
-                            part(-3, -6, 6, 6, 0x35283b);
-                            part(-2, -5, 4, 4, 0xffbb4a);
-                            part(-1, -5, 2, 3, 0xfff0a2);
-                            part(-2, -7, 4, 1, 0x876050);
-                            if (opt.lights && cos((w.day + acc) * 6.28318530718 / Year) < 0)
-                                stamp(art.halo, base - QPointF(0, .2 * z), 1.2 * z, .5);
-                        } else {
+                        if (!w.lampAt(q)) {
                             part(-6, 0, 12, 3, 0x82533b);
                             for (int x : {-6, -1, 4}) {
                                 part(x, -3, 2, 9, 0x623f35);
@@ -165,6 +157,11 @@ void Game::actors() {
                 }
             }
         }
+    }
+    for (auto &l : w.lamps) {
+        auto pt = screen(l.pos) + QPointF(.33 * z, .23 * z);
+        if (z > 7 && visible(pt, z))
+            queue.push_back({pt, nullptr, &art.post[l.state + 1], z * .6, -4});
     }
     if (animalLeft.size() > 20000)
         animalLeft.clear();
@@ -226,6 +223,12 @@ void Game::actors() {
                 if (overlaps)
                     g->setOpacity(.18);
                 stamp(*i.sprite, b, s, i.category == -3 ? .83 : .79);
+                if (i.category == -3 && !w.snow.empty() && opt.fx) {
+                    int q = under(b);
+                    if (q >= 0)
+                        g->fillRect(QRectF(b.x() - s * .19, b.y() - s * .83, s * .38, s * .09),
+                                    Color(238, 248, 255, w.snowDepth(q) * 2));
+                }
                 if (overlaps)
                     g->setOpacity(1.);
                 continue;
@@ -260,9 +263,10 @@ void Game::actors() {
                 }
                 g->restore();
             }
-            if (i.category == House && opt.fx && z > 15 && w.season() == 3)
+            int roof = under(b - QPointF(0, .43 * z));
+            if (i.category == House && opt.fx && z > 12 && roof >= 0 && w.snowDepth(roof))
                 g->fillRect(QRectF(b.x() - s * .36, b.y() - s * .39, s * .72, .04 * s),
-                            Color(233, 250, 255, 190));
+                            Color(233, 250, 255, 2 * w.snowDepth(roof)));
             if (profiling)
                 costs[2] += jobTime.nsecsElapsed();
             if (behind)
@@ -321,7 +325,8 @@ void Game::actors() {
         if (z > 22 && !moving && a.id != w.controlled) {
 
             if (a.town >= 0 && a.act == Working && a.goal >= 0 && a.taskEnd > w.day &&
-                w.dist(a.pos, a.goal) <= 1 && (a.job != Builder || a.goal == w.towns[a.town].site) &&
+                w.dist(a.pos, a.goal) <= 1 &&
+                (a.job != Builder || a.goal == w.towns[a.town].site || a.goal == w.lampTask(a.town)) &&
                 (a.job != Fisher || w.map[a.goal].road == 3) && (a.job != Logger || w.map[a.goal].tree()) &&
                 (a.job != Miner || w.map[a.goal].qty || w.map[a.goal].h > 53)) {
                 g->save();

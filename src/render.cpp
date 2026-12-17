@@ -124,6 +124,9 @@ void Game::render() {
                 auto &t = w.map[p];
                 U h = hash32(p);
                 auto pt = screen(p);
+                if (opt.fx && !w.snow.empty() && !t.water() && !t.road && w.snowDepth(p))
+                    g->fillRect(QRectF(pt.x() - z * .5, pt.y() - z * .5, z + .4, z + .4),
+                                Color(230, 242, 255, w.snowDepth(p) * 2));
                 if (z > 9 && t.road == 2) {
                     bool along = (x > 0 && w.map[p - 1].road) || (x + 1 < w.n && w.map[p + 1].road);
                     g->save();
@@ -328,15 +331,33 @@ void Game::render() {
         if (opt.lights) {
             double angle = (w.day + acc) * (6.28318530718 / Year);
             double sun = cos(angle);
-            int alpha = qRound(125 * clamp((.36 - sun) / 1.36, 0., 1.));
-            if (alpha)
-                g->fillRect(mapRect, Color(24, 28, 90, alpha));
+            int alpha = qRound(213 * (.5 - .5 * cos(3.14159265 * clamp((.55 - sun) / 1.30, 0., 1.))));
+            if (alpha) {
+                QLinearGradient moon(0, 0, sw, sh);
+                moon.setColorAt(0, Color(4, 8, 29, alpha));
+                moon.setColorAt(.42, Color(14, 29, 62, int(alpha * .88)));
+                moon.setColorAt(1, Color(4, 8, 25, alpha));
+                g->fillRect(mapRect, moon);
+            }
             double dusk = max(0., 1. - abs(sun) * 2.1);
             if (dusk > 0)
                 g->fillRect(mapRect, Color(255, sin(angle) > 0 ? 137 : 190, 89, int(47 * dusk)));
             if (alpha > 18 && z > 8) {
                 g->save();
-                g->setOpacity((alpha - 18) / 107.);
+                g->setOpacity((alpha - 18) / 195.);
+                if (w.night())
+                    for (auto &l : w.lamps)
+                        if (l.state == 1) {
+                            auto pt = screen(l.pos) + QPointF(.35 * z, -.45 * z);
+                            stampImage(art.halo, pt, z * l.radius * 2, .5);
+                            stampImage(art.halo, pt, z * 1.35, .5);
+                            g->fillRect(QRectF(pt.x() - z * .10, pt.y() - z * .12, z * .22, z * .23),
+                                        rgb(0xfff5aa));
+                        }
+                QSet<int> occupied;
+                for (auto &a : w.people)
+                    if (a.inside && a.town >= 0 && a.home >= 0 && a.home < int(w.towns[a.town].houses.size()))
+                        occupied.insert(w.towns[a.town].houses[a.home].pos);
                 for (auto &t : w.towns)
                     if (t.count)
                         for (auto &h : t.houses) {
@@ -345,6 +366,9 @@ void Game::render() {
                                 continue;
                             double u = (2.08 + .14 * h.level) * z / 28;
                             if (h.kind == House) {
+                                if (!occupied.contains(h.pos))
+                                    continue;
+                                stampImage(art.halo, b, z * 2.7, .5);
                                 int design = hash32(h.pos + t.custom) % 8;
                                 int left = h.level == 1 ? 4 + (design & 1) : 2, right = 27 - left;
                                 int door = design % 3 == 0 ? left + 3 : design % 3 == 1 ? right - 7 : 11;
@@ -378,23 +402,47 @@ void Game::render() {
             g->fillRect(mapRect, tint);
         }
         if (opt.fx && w.weather) {
-            if (w.weather == 4 || w.weather == 2) {
-                for (int i = 0; i < 11; i++) {
-                    double px = fmod(hash32(i) % 4000 + clock * 17, sw + 480) - 240,
-                           py = fmod(hash32(i + 51) % 1500, sh);
-                    g->fillRect(QRectF(px, py, 162, 28), Color(218, 237, 251, 26));
-                    g->fillRect(QRectF(px + 33, py - 13, 84, 13), Color(218, 237, 251, 26));
-                    g->fillRect(QRectF(px + 34, py + 56, 148, 26), Color(21, 46, 87, 27));
-                }
-            }
-            for (int i = 0; i < (w.weather == 4 ? 550 : 195); i++) {
-                double x = fmod(hash32(i) % 5000 + clock * 35, sw),
-                       y = fmod(hash32(i * 4) % 3500 + clock * (w.weather == 2 ? 46 : 260), sh);
-                if (w.weather == 1 || w.weather == 4 || w.weather == 2)
-                    g->fillRect(QRectF(x, y, 2, w.weather == 2 ? 3 : 8), Color(220, 248, 255, 124));
-            }
-            if (w.weather == 5 || w.weather == 3)
+            double age = w.day - w.weatherStart + clamp(acc, 0., 1.);
+            double fade = clamp(min(age, w.weatherEnd - w.weatherStart - age) / 1.35, 0., 1.);
+            bool snow = w.snowfall(),
+                 heavy = w.weather == Thunderstorm || w.weather == Downpour || w.weather == Snowstorm;
+            if (w.weather == Mist || w.weather == Overcast || heavy || w.wetSky() || snow) {
+                g->fillRect(mapRect, w.weather == Mist ? Color(197, 218, 229, int(92 * fade))
+                                                       : Color(15, 28, 58, int((heavy ? 72 : 31) * fade)));
+            } else
                 g->fillRect(mapRect, w.weather == 5 ? Color(132, 70, 218, 49) : Color(232, 142, 36, 51));
+            if (w.weather == Thunderstorm && age >= 3 && age < 3.21)
+                g->fillRect(mapRect, Color(219, 232, 255, int(155 * (1 - (age - 3) / .21))));
+            if (snow || w.wetSky()) {
+                g->save();
+                g->setOpacity(fade);
+                g->setPen(QPen(Color(188, 220, 246, heavy ? 166 : 130), 1.4));
+                int total = min(1900, int(sw * sh / (heavy ? 1450 : 4800)));
+                for (int i = 0; i < total; i++) {
+                    U h = hash32(i + 33);
+                    double speed = (snow ? 41 : 520) * (1. + h % 100 * .006);
+                    double x = fmod(h % 8192 + motionTime * w.wind * (snow ? .4 : 1.55) +
+                                        (snow ? sin(motionTime + i) * 12 : 0),
+                                    sw);
+                    if (x < 0)
+                        x += sw;
+                    double y = fmod((h >> 16) % 8192 + motionTime * speed, sh);
+                    if (snow) {
+                        int p = under({x, y});
+                        if (p >= 0 && w.localTemp(p) <= 1)
+                            g->fillRect(QRectF(x, y, 2 + i % 3, 2 + i % 3), Color(245, 252, 255, 205));
+                    } else {
+                        g->drawLine(QPointF(x, y), QPointF(x + w.wind * .035, y + speed * .021));
+                        if (i % 11 == 0) {
+                            int p = under({x, y});
+                            if (p >= 0)
+                                g->fillRect(QRectF(x - 3, y + 14, 6, 1),
+                                            Color(211, 240, 255, w.map[p].water() ? 190 : 105));
+                        }
+                    }
+                }
+                g->restore();
+            }
         }
     }
     g->restore();

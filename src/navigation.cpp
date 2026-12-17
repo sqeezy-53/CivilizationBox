@@ -58,7 +58,7 @@ int World::approach(Person &a, int dest, int reach) {
             continue;
         if (dx && dy && (!open(at(x + dx, y)) || !open(at(x, y + dy))))
             continue;
-        int score = length(x + dx, y + dy) + (dx && dy ? 4 : 0) - (map[j].road ? 5 : 0) +
+        int score = length(x + dx, y + dy) + (dx && dy ? 4 : 0) - (map[j].road ? 5 : 0) - (lit(j)?3:0) +
                     min(22, int(traffic[j]) * 10) + (j == a.last ? 26 : 0);
         if (score < minimum) {
             minimum = score;
