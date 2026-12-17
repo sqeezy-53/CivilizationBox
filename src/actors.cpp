@@ -116,7 +116,7 @@ void Game::actors() {
         for (auto &a : w.people) {
             if (a.inside)
                 continue;
-            if (!w.delegates.isEmpty() && w.delegates.contains(a.id))
+            if (w.onDuty(a.id))
                 continue;
             auto p = residentPoint(a);
             if (!visible(p, 2 * z))

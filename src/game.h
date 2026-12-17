@@ -99,6 +99,8 @@ struct Game : QWidget {
     vector<int> lands;
     void diplomacy();
     void banners();
+    QString unit(int j) const;
+    int armyPoint(const Campaign &c, int side);
     void phenomena();
     void observe(int i);
     void story();

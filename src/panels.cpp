@@ -774,7 +774,7 @@ void Game::inspector() {
                     row(tr2("Держава", "Realm"), w.title(w.towns[a->town].realm));
                 if (w.delegates.contains(a->id))
                     link(
-                        tr2("Участник · наблюдать", "Delegate · watch"),
+                        unit(w.delegates.value(a->id) % 16) + tr2(" · наблюдать", " · watch"),
                         [this] { observe(w.delegates.value(selected) / 16); }, true);
                 row(tr2("Возраст", "Age"), num((w.day - a->born) / Year) + "   ·   #" + num(a->id));
                 row(tr2("Занятие", "Action"),
@@ -813,7 +813,7 @@ void Game::inspector() {
                     [this] {
                         route.clear();
                         controlPrev = -1;
-                        if (w.delegates.contains(selected)) {
+                        if (w.onDuty(selected)) {
                             toastMsg(tr2("Участник события", "At council"));
                             return;
                         }

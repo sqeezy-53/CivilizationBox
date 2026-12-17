@@ -73,10 +73,9 @@ void World::finish(Campaign &c, bool settle) {
         if (int id = c.ids[j]) {
             delegates.remove(id);
             if (auto *p = person(id)) {
-                int dest = c.homes[j];
-                if (!map[dest].walk())
-                    dest = p->town >= 0 ? arrival(towns[p->town].pos, id, 4) : p->pos;
-                p->prev = p->pos = dest;
+                c.posts[j] = p->pos;
+                returning.insert(id, int(&c - wars.data()) * 16 + j);
+                p->prev = p->pos;
                 p->act = Resting;
                 p->goal = -1;
                 p->blocked = p->taskEnd = 0;
@@ -182,10 +181,12 @@ void World::council() {
             for (int j = 0; j < 16; j++)
                 if (auto *p = person(c.ids[j]))
                     if (dist(p->pos, c.posts[j]) <= 1 && p->energy > 25)
-                        delta += (j < 8 ? 2 : -2);
+                        delta += (j < 8 ? 1 : -1) * array<int, 7>{3, 2, 2, 3, 2, 1, 4}[role(j)];
+            if (day - c.start < 24)
+                continue;
             c.score += clamp(delta / 9 + rnd(5) - 2, -5, 5);
-            if (day - c.start >= 120 ||
-                (day - c.start >= 48 && (abs(c.score) >= 14 || towns[c.a].crisis || towns[c.b].crisis)))
+            if (day - c.start >= 156 ||
+                (day - c.start >= 84 && (abs(c.score) >= 14 || towns[c.a].crisis || towns[c.b].crisis)))
                 finish(c, true);
         }
     QSet<int> seen;
@@ -258,14 +259,24 @@ vector<int> World::atlas() const {
 }
 void World::regroup() {
     delegates.clear();
+    returning.clear();
     for (int i = 0; i < int(wars.size()); i++)
         if (wars[i].end < 0)
             for (int j = 0; j < 16; j++)
                 if (wars[i].ids[j])
                     delegates.insert(wars[i].ids[j], i * 16 + j);
+    for (int i = int(wars.size()) - 1; i >= 0 && wars[i].start >= day - 180; i--) {
+        auto &c = wars[i];
+        if (c.end < 0 || day - c.end >= 16)
+            continue;
+        for (int j = 0; j < 16; j++)
+            if (c.ids[j] && !onDuty(c.ids[j]) && person(c.ids[j]))
+                returning.insert(c.ids[j], i * 16 + j);
+    }
 }
 void World::gather(Campaign &c) {
-    int origin = towns[c.a].pos, best = -1;
+    int left = towns[c.a].pos, right = towns[c.b].pos;
+    int origin = at((left % n + right % n) / 2, (left / n + right / n) / 2), best = -1;
     auto open = [&](int p) { return p >= 0 && map[p].walk() && !map[p].road; };
     for (int k = 0; k < 256; k++) {
         U h = hash32(origin + k);
@@ -287,7 +298,7 @@ void World::gather(Campaign &c) {
             break;
     }
     if (c.grove < 0)
-        c.grove = origin;
+        c.grove = left;
     QSet<int> taken;
     auto slot = [&](int x, int y) {
         for (int d = 0; d < 6; d++)
@@ -305,13 +316,12 @@ void World::gather(Campaign &c) {
         int idx = side * 8, sign = side ? 1 : -1;
         for (auto &a : people) {
             if (a.town != (side ? c.b : c.a) || a.id == controlled || a.job == King || a.job == Child ||
-                a.amount || delegates.contains(a.id))
+                a.amount || onDuty(a.id))
                 continue;
             int j = idx % 8, y = (j % 4) * 2 - 3;
             c.ids[idx] = a.id;
             c.homes[idx] = a.pos;
-            c.posts[idx] = slot(sign * (2 + j / 4 * 2), y);
-            a.pos = a.prev = slot(sign * (7 + j / 4 * 2), y);
+            c.posts[idx] = slot(sign * (1 + j / 4 * 2), y);
             a.inside = a.commute = 0;
             a.goal = c.posts[idx];
             a.act = Resting;
@@ -319,4 +329,46 @@ void World::gather(Campaign &c) {
                 break;
         }
     }
+}
+
+// Strategic transit uses a fixed travel interval. Over water a unit is drawn on a boat.
+// A slot always refers to the same person, including on the journey home.
+void World::travel(Person &a, int key) {
+    auto &c = wars[key / 16];
+    int j = key % 16;
+    bool back = c.end >= 0;
+    int age = day - (back ? c.end : c.start), from = back ? c.posts[j] : c.homes[j],
+        to = back ? c.homes[j] : c.posts[j];
+    int duration = back ? 16 : 21;
+    if (age <= duration) {
+        double f = clamp((age - (back ? 1 : 4)) / double(duration - (back ? 1 : 4)), 0., 1.);
+        int p = at(qRound(std::lerp(double(from % n), double(to % n), f)),
+                   qRound(std::lerp(double(from / n), double(to / n), f)));
+        if (!map[p].walk() && !map[p].water()) {
+            for (int d : {1, -1, n, -n})
+                if (p + d >= 0 && p + d < n * n && dist(p, p + d) == 1 && map[p + d].walk()) {
+                    p += d;
+                    break;
+                }
+        }
+        a.pos = p;
+        a.act = f == 0 ? Resting : Seeking;
+        a.goal = to;
+        if (back && age >= duration) {
+            returning.remove(a.id);
+            a.act = Working;
+            a.goal = -1;
+            a.energy = max(32, a.energy);
+            if (!map[p].walk())
+                a.pos = a.prev = arrival(towns[a.town].pos, a.id, 4);
+        }
+        return;
+    }
+    a.act = (age + j * 3) % 23 < 4 ? Resting : Working;
+    a.energy = clamp(a.energy + (a.act == Resting ? 5 : -1), 0, 100);
+    int post = c.posts[j];
+    int step = ((age + j * 2) % 12 < 5 && a.act == Working) ? (j < 8 ? 1 : -1) : 0;
+    int dest = offset(post, step, 0);
+    a.goal = dest >= 0 && map[dest].walk() ? dest : post;
+    a.pos = approach(a, a.goal);
 }

@@ -278,7 +278,10 @@ struct World {
     vector<Pact> deals;
     vector<Campaign> wars;
     vector<int> accords;
-    QHash<int, int> delegates;
+    QHash<int, int> delegates, returning;
+    bool onDuty(int id) const { return delegates.contains(id) || returning.contains(id); }
+    void travel(Person &p, int key);
+    static int role(int slot) { return array<int, 8>{0, 1, 2, 3, 4, 5, 6, 0}[slot % 8]; }
     void gather(Campaign &c);
     void regroup();
     bool agreement(int a, int b) const {

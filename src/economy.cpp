@@ -518,7 +518,7 @@ void World::settle(int i) {
         towns[dest].realm = r;
         int count = 0;
         for (auto &a : people)
-            if (a.town == i && !delegates.contains(a.id) && a.job != King && a.job != Child) {
+            if (a.town == i && !onDuty(a.id) && a.job != King && a.job != Child) {
                 if (a.mate)
                     if (auto *m = person(a.mate))
                         m->mate = 0;
@@ -655,7 +655,7 @@ void World::politics() {
                         continue;
                     int emigrants = 0;
                     for (auto &a : people)
-                        if (a.town == i && !delegates.contains(a.id) && a.job != King &&
+                        if (a.town == i && !onDuty(a.id) && a.job != King &&
                             (a.hunger > 35 || origin.unrest >= 55) && a.job != Child) {
                             a.town = j;
                             a.moved = day;

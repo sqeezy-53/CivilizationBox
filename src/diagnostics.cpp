@@ -383,14 +383,28 @@ int diagnostics(Game &a, QString dir) {
     a.cx = (p % 256 + q % 256) * .5;
     a.cy = (p / 256 + q / 256) * .5;
     a.zoom = a.target = min(10., 560. / max(1, a.w.dist(p, q)));
-    for (int j = 0; j < 25; j++)
+    shot("assembly");
+    for (int j = 0; j < 25; j++) {
         a.w.tick();
+        if (j == 11)
+            shot("march");
+    }
     a.layer = 13;
     a.refresh();
     shot("conflict");
     a.observe(0);
     a.zoom = a.target = 46;
     shot("watch");
+    a.viewMode = 3;
+    shot("army");
+    a.viewMode = 0;
+    for (int k = 0; k < 8; k++) {
+        a.w.tick();
+        if (k % 2 == 1)
+            shot("battle-" + a.num(k));
+    }
+    check(a.w.wars.front().end < 0, "armies still in conflict");
+
     a.watchWar = -1;
     a.focus(a.w.towns[0].pos, 26);
     a.zoom = a.target;

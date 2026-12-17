@@ -451,9 +451,29 @@ int main(int argc, char **argv) {
     auto participants = gathering.delegates;
     for (int id : participants.keys())
         check(gathering.person(id) != nullptr, "participant identity");
+    for (int tick = 0; tick < 12; tick++)
+        gathering.tick();
+    bool marching = false;
+    for (int id : participants.keys())
+        if (auto *p = gathering.person(id)) {
+            int j = participants.value(id) % 16;
+            auto &war = gathering.wars.front();
+            marching |= p->pos != war.homes[j] && p->pos != war.posts[j];
+        }
+    check(marching, "real citizens en route");
+    World transit;
+    check(transit.unpack(gathering.pack()) && transit.delegates == participants, "load mid march");
+    for (int tick = 0; tick < 20; tick++)
+        gathering.tick();
+    check(gathering.wars.front().end < 0, "campaign lasts through engagement");
     auto total = gathering.people.size();
     gathering.finish(gathering.wars.front(), false);
     check(gathering.delegates.empty() && gathering.people.size() == total,
           "participants return without duplication");
+    World back;
+    check(back.unpack(gathering.pack()) && !back.returning.empty(), "load returning party");
+    for (int tick = 0; tick < 18; tick++)
+        back.tick();
+    check(back.returning.empty(), "return to civilian tasks");
     cout << checks << " checks\n";
 }

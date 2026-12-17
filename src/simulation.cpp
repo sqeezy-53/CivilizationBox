@@ -96,7 +96,7 @@ void World::citizens() {
         if (!rules[Ageing])
             a.born++;
         int age = (day - a.born) / Year;
-        if (!map[a.pos].land()) {
+        if (!map[a.pos].land() && !onDuty(a.id)) {
             int j = suitable(a.pos, a.race, 4);
             if (j >= 0)
                 a.pos = j;
@@ -187,25 +187,17 @@ void World::citizens() {
             j[best]++;
             a.goal = -1;
         }
-        if (a.id == controlled || delegates.contains(a.id))
+        if (a.id == controlled || onDuty(a.id))
             a.inside = a.commute = 0;
         if (a.hunger > 54 && t.spend(Food, 1)) {
             a.hunger -= 52;
             a.act = Eating;
             a.hp = min(100, a.hp + 2);
-            continue;
+            if (!onDuty(a.id))
+                continue;
         }
-        if (!delegates.isEmpty() && delegates.contains(a.id)) {
-            int key = delegates.value(a.id);
-            auto &c = wars[key / 16];
-            int j = key % 16;
-            int age = day - c.start;
-            a.act = age < 4 || ((age + j) % 25 >= 21) ? Resting : Working;
-            a.energy = clamp(a.energy + (a.act == Resting ? 5 : -1), 0, 100);
-            if (age >= 4 && a.act != Resting) {
-                a.goal = c.posts[j];
-                a.pos = approach(a, a.goal);
-            }
+        if (onDuty(a.id)) {
+            travel(a, delegates.value(a.id, returning.value(a.id)));
             continue;
         }
         if (a.id == controlled) {
@@ -319,6 +311,8 @@ void World::citizens() {
         if (a.hp > 0)
             return false;
         familyIndex.insert(a.id, int(dead.size()));
+        delegates.remove(a.id);
+        returning.remove(a.id);
         dead.push_back({a.id, a.race, a.pa, a.pb, a.family, a.born, day, a.gen});
         if (a.id == controlled)
             controlled = 0;

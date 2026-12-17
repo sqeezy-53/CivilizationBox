@@ -49,6 +49,11 @@ void Game::camera(double dt) {
         return;
     auto &c = w.wars[watchWar];
     int p = viewMode == 2 ? w.towns[c.b].pos : viewMode == 1 || c.end >= 0 ? w.towns[c.a].pos : c.grove;
+    if (viewMode >= 3 || (viewMode == 0 && w.day - c.start < 21 && c.end < 0)) {
+        int group = armyPoint(c, viewMode == 4);
+        if (group >= 0)
+            p = group;
+    }
     if (p < 0)
         return;
     double f = min(1., dt * 5);
@@ -78,7 +83,7 @@ void Game::story() {
     }
     auto &c = w.wars[watchWar];
     double y = layer ? 202 : 135;
-    block({15, y, 316, 176});
+    block({15, y, 316, viewMode >= 3 ? 292. : 218.});
     text({22, y + 6, 302, 28}, w.title(c.a) + "   ✦   " + w.title(c.b), 17, gold(), Qt::AlignCenter, true);
     text(
         {22, y + 34, 302, 25},
@@ -115,6 +120,37 @@ void Game::story() {
         desk = 2;
         setPage(Council);
     });
+    for (int side : {0, 1}) {
+        int count = 0;
+        QStringList names;
+        for (int j = side * 8; j < side * 8 + 8; j++)
+            if (w.person(c.ids[j]) && w.onDuty(c.ids[j])) {
+                count++;
+                names << unit(j);
+            }
+        btn(
+            {23 + side * 152., y + 170, 147, 34},
+            tr2("Отряд ", "Company ") + num(side + 1) + "  ·  " + num(count),
+            [this, side] {
+                following = false;
+                viewMode = 3 + side;
+                target = 36;
+            },
+            viewMode == 3 + side, w.title(side ? c.b : c.a), 14);
+        if (viewMode == 3 + side) {
+            int age = w.day - c.start;
+            text({23, y + 205, 298, 26},
+                 w.title(side ? c.b : c.a) + "  ·  " +
+                     word("Сбор|Поход|Сражение|Возвращение|Мир", "Gathering|March|Battle|Returning|Peace",
+                          c.end >= 0 ? (count ? 3 : 4)
+                          : age < 5  ? 0
+                          : age < 21 ? 1
+                                     : 2),
+                 15, gold());
+            for (int line = 0; line < 2; line++)
+                text({23, y + 231 + 24 * line, 298, 23}, names.mid(line * 4, 4).join(" · "), 12, mint());
+        }
+    }
     btn({252, y + 130, 70, 34}, "Esc", [this] {
         watchWar = -1;
         following = false;
@@ -126,9 +162,8 @@ void Game::banners() {
         auto &c = *it;
         double t = w.day + clamp(acc, 0., 1.) - c.start;
         bool peace = c.end >= 0;
-        if (peace && w.day - c.end > 12)
+        if (peace && w.day - c.end >= 16)
             continue;
-        auto mid = screen(c.grove < 0 ? w.towns[c.a].pos : c.grove);
         g->save();
         auto cloth = [&](QPointF p, int i, double size) {
             g->save();
@@ -150,129 +185,155 @@ void Game::banners() {
             if (peace)
                 text({p.x() - 76, p.y() - 113, 152, 29}, tr2("✦ Мир", "✦ Peace"), 18, gold());
         }
-        if (peace) {
-            for (int id : c.ids)
-                if (auto *a = w.person(id)) {
-                    auto p = residentPoint(*a);
-                    for (int k = 0; k < 5; k++)
-                        g->fillRect(QRectF(p.x() + sin(t + k * 4) * z * .48,
-                                           p.y() - z * (1 + fmod(t * .18 + k * .23, 1.)), 4, 4),
-                                    k % 2 ? mint() : gold());
-                }
-            g->restore();
-            continue;
-        }
-        if (z < 9) {
-            for (int j : {0, 1}) {
-                auto p = mid + QPointF(j ? 13 : -23, 10);
-                cloth(p, j ? c.b : c.a, 21);
+        int index = int(&c - w.wars.data());
+        for (int side : {0, 1}) {
+            int realm = side ? c.b : c.a;
+            auto color = flag(w.color(realm));
+            int center = armyPoint(c, side);
+            if (center < 0)
+                continue;
+            if (z < 9) {
+                auto pt = screen(center) + QPointF(side ? 5 : -14, 4);
+                cloth(pt, realm, 21);
+                if (page == Play)
+                    area(
+                        {pt.x() - 4, pt.y() - 40, 26, 44},
+                        [this, index, side] {
+                            observe(index);
+                            viewMode = 3 + side;
+                        },
+                        tr2("Следить за отрядом", "Follow company"));
+                continue;
             }
-            if (page == Play)
-                area(
-                    {mid.x() - 28, mid.y() - 38, 62, 54}, [this, i = int(&c - w.wars.data())] { observe(i); },
-                    tr2("Наблюдать", "Watch"));
-        }
-        if (z >= 5) {
-            auto rune = [&](QPointF p, double r, Color col) {
-                g->setPen(QPen(col, max(1., z * .04)));
-                g->setBrush(Color(26, 35, 62, 65));
-                g->drawEllipse(p, r, r * .49);
-                for (int k = 0; k < 12; k++) {
-                    double a = k * .5236 + t * .11;
-                    g->fillRect(QRectF(p.x() + r * cos(a) - 2, p.y() + r * .49 * sin(a) - 2, 4, 4), col);
-                }
-            };
-            rune(mid, z * (1.2 + .08 * sin(t * 2)), gold());
-            for (int j = 0; j < 16; j++) {
-                auto *a = w.person(c.ids[j]);
+            for (int j = side * 8; j < (side + 1) * 8; j++) {
+                int id = c.ids[j];
+                if ((peace ? w.returning : w.delegates).value(id, -1) != index * 16 + j)
+                    continue;
+                auto *a = w.person(id);
                 if (!a)
                     continue;
-                int side = j / 8, id = side ? c.b : c.a, sign = side ? -1 : 1;
-                Color col = flag(w.color(id));
-                auto p = residentPoint(*a);
-                if (!QRectF(-100, -100, sw + 200, sh + 200).contains(p))
+                double f = clamp(acc, 0., 1.);
+                auto p = screen(a->prev) * (1 - f) + screen(a->pos) * f;
+                if (p.x() < -3 * z || p.y() < -3 * z || p.x() > sw + 3 * z || p.y() > sh + 3 * z)
                     continue;
-                bool move = a->prev != a->pos, rest = a->act == Resting;
-                double beat = fmod(t * .27 + j * .36, 1.), bounce = rest ? .04 : move ? .12 : .17;
-                double s = z * 1.19;
+                int role = World::role(j);
+                bool walking = a->pos != a->prev, engaged = !peace && t >= 21 && a->act == Working;
+                double beat = t * 1.35 + j * 2.7, swing = max(0., sin(beat)), s = max(z, 15.);
+                int face = !engaged && walking && a->prev % w.n != a->pos % w.n
+                               ? (a->pos % w.n > a->prev % w.n ? 1 : -1)
+                               : (side ? -1 : 1);
+                if (w.map[a->pos].water())
+                    g->drawImage(QRectF(p.x() - .68 * s, p.y() - .8 * s, 1.36 * s, 1.36 * s), art.ship);
+                actorHits.push_back({p, id, s});
                 g->save();
                 g->translate(p);
-                g->scale(sign * s / 24, s / 24);
-                g->setPen(Qt::NoPen);
-                g->setBrush(Color(20, 24, 46, 99));
-                g->drawEllipse(QRectF(-9, -2, 18, 5));
-                g->translate(0, rest ? 2 : -abs(sin(t * 3 + j)) * bounce * 18);
-                auto rect = [&](int x, int y, int w, int h, Color q) { g->fillRect(QRectF(x, y, w, h), q); };
-                Color ink = rgb(0x211c33);
-                for (int k = 0; k < 7; k++) {
-                    int h = int(sin(k * .68 + t * 2 + j) * 2);
-                    rect(-6 - k, -15 + h, 2, 12 - k, ink);
-                    rect(-6 - k, -14 + h, 2, 10 - k, col.darker(130));
+                g->scale(face * s / 24, s / 24);
+                auto box = [&](int x, int y, int width, int h, Color col) {
+                    g->fillRect(QRect(x, y, width, h), col);
+                };
+                auto ink = rgb(0x242033), steel = rgb(0x93afc3), light = rgb(0xe4eff1), wood = rgb(0x92512c),
+                     skin = rgb(0xf8ba84);
+                box(-9, -2, 18, 4, Color(22, 20, 36, 90));
+                int step = walking ? qRound(3 * sin(beat * 2)) : 0;
+                for (int k : {-1, 1})
+                    box(k * (4 + step) - 2, -6, 5, 6, ink);
+                if (walking)
+                    box(-10 - step, -2, 3, 2, rgb(0xe2be81));
+                g->translate(engaged ? 2 * swing : 0, walking ? -abs(step) * .6 : a->act == Resting ? 2 : 0);
+                box(-7, -16, 13, 12, ink);
+                box(-6, -15, 11, 9, color);
+                box(-5, -15, 3, 8, color.lighter(145));
+                box(-6, -9, 11, 2, ink);
+                box(0, -9, 3, 2, gold());
+                box(-6, -24, 13, 10, ink);
+                box(-3, -22, 9, 7, skin);
+                box(3, -20, 2, 3, ink);
+                box(-7, -25, 13, 5, ink);
+                box(-5, -26, 9, 3, ink);
+                Color cap = role == 1 ? color : role == 6 ? gold() : steel;
+                box(-5, -24, 10, 4, cap);
+                box(-3, -25, 6, 2, cap);
+                box(-6, -22, 14, 2, cap);
+                box(-5, -21, 3, 5, cap);
+                box(-3, -24, 3, 2, light);
+                if (role == 4 || role == 6) {
+                    box(-3, -29, 5, 4, color);
+                    box(-8, -29, 6, 3, color);
+                    box(-9, -27, 3, 4, color);
                 }
-                g->drawImage(QRectF(-12, -26, 24, 28),
-                             art.character(*a, 1, move ? 1 + int(t * 8 + j) % 8 : 0));
-                rect(-6, -13, 13, 4, ink);
-                rect(-5, -13, 12, 3, col);
-                rect(2, -11, 5, 5, col.darker(125));
-                rect(3, -10, 2, 2, gold());
-                rect(-7, -23, 14, 3, ink);
-                rect(-6, -23, 12, 2, col);
-                rect(-6, -26, 3, 4, col);
-                rect(-8, -27, 4, 2, gold());
-                if (!rest && !move) {
-                    int lift = int(4 * sin(beat * 6.28));
-                    rect(6, -11 + lift, 5, 4, ink);
-                    rect(7, -10 + lift, 4, 2, col);
-                    rect(10, -12 + lift, 3, 3, gold());
+                if (role == 5) {
+                    box(6, -46, 2, 44, ink);
+                    box(6, -47, 2, 3, gold());
+                    for (int k = 0; k < 16; k++) {
+                        int h = -43 + qRound(2 * sin(t * .9 + k * .35));
+                        box(5 - k, h, 1, 14 - k / 4, color.darker(k % 5 ? 100 : 125));
+                        if (abs(k - 7) < 4)
+                            box(5 - k, h + 3 + abs(k - 7), 1, 7 - 2 * abs(k - 7), gold());
+                    }
+                } else if (role == 1) {
+                    int pull = engaged ? qRound(swing * 6) : 0;
+                    for (int k = -10; k <= 10; k++) {
+                        box(13 - k * k / 19, k - 13, 2, 1, wood);
+                        box(8 - pull + pull * abs(k) / 10, k - 13, 1, 1, light);
+                    }
+                    box(3 - pull, -13, 15, 1, ink);
+                    box(16 - pull, -14, 3, 3, steel);
+                    if (engaged) {
+                        double u = fmod(t * .22 + j * .1, 1.);
+                        int x = qRound(16 + u * max(8, abs(a->pos % w.n - c.grove % w.n) * 36 - 14)),
+                            y = qRound(-13 - 17 * sin(u * 3.14159));
+                        box(x, y, 10, 1, ink);
+                        box(x + 9, y - 1, 3, 3, light);
+                    }
+                } else {
+                    g->save();
+                    g->translate(7, -11);
+                    g->rotate(engaged ? 10 + 88 * swing : 16);
+                    if (role == 2 || role == 4) {
+                        box(-1, -18, 2, 27, wood);
+                        box(-2, -21, 4, 5, steel);
+                        box(-1, -24, 2, 5, light);
+                    } else {
+                        box(-2, -16, 4, 16, ink);
+                        box(-1, -16, 2, 13, light);
+                        box(-4, -4, 8, 2, gold());
+                    }
+                    g->restore();
+                    if (role == 3 || role == 0 || role == 4) {
+                        int h = role == 3 ? 15 : 10;
+                        box(-5, -15, 11, h, ink);
+                        box(-4, -14, 9, h - 2, steel);
+                        box(-3, -13, 7, h - 4, color.darker(123));
+                        box(0, -12, 1, h - 6, gold());
+                        box(-2, -11, 5, 1, gold());
+                    }
+                    if (engaged && swing > .94) {
+                        box(19, -8, 6, 2, light);
+                        box(21, -10, 2, 6, gold());
+                    }
                 }
+                box(5, -13, 4, 4, skin);
                 g->restore();
-                if (j % 8 == 0 && z >= 9)
-                    cloth(p - QPointF(sign * z * .58, 0), id, z * 1.12);
-                if (!move && !rest && t > 8 && opt.fx) {
-                    auto loc = p * (1 - beat) + mid * beat + QPointF(0, -z * (.6 + sin(beat * 3.14) * 1.25));
-                    double d = max(2., z * .12);
-                    for (int k = 1; k <= 5; k++) {
-                        auto trail = loc + (p - mid) * (.018 * k) + QPointF(0, -z * .32 * k * .18);
-                        double r = d * (1. - k * .15);
-                        g->fillRect(QRectF(trail.x() - r, trail.y() - r, r * 2, r * 2), col);
-                    }
-                    g->fillRect(QRectF(loc.x() - d, loc.y() - d, 2 * d, 2 * d), col);
-                    g->fillRect(QRectF(loc.x() - .4 * d, loc.y() - .4 * d, d, d), Qt::white);
-                }
-                actorHits.push_back({p, a->id, s});
-            }
-            for (int k = 0; k < 14; k++) {
-                double a = k * .449 + t * .13, r = z * (.26 + fmod(t * .5 + k * .19, 1.));
-                g->fillRect(QRectF(mid.x() + cos(a) * r, mid.y() + sin(a) * r - z * .75, z * .09, z * .09),
-                            k % 2 ? gold() : mint());
-            }
-            // The crystal fills with the two realms' colours on alternating beats.
-            if (z >= 9) {
-                auto center = mid + QPointF(0, -z * (1.05 + .14 * sin(t * .8)));
-                double unit = z / 20;
-                for (int y = -11; y <= 11; ++y) {
-                    int r = 1 + (11 - abs(y)) * 2 / 3;
-                    auto x = center.x(), top = center.y() + y * unit;
-                    g->fillRect(QRectF(x - (r + 1) * unit, top, 2 * (r + 1) * unit, unit + 1), rgb(0x302344));
-                    for (int side : {-1, 1}) {
-                        Color c1 = flag(w.color(side < 0 ? c.a : c.b));
-                        g->fillRect(
-                            QRectF(x + (side < 0 ? -r * unit : 0), top, r * unit, unit + 1),
-                            blend(c1, Qt::white, clamp(.24 + .20 * sin(t * .68 + y * .34 + side), 0., 1.)));
-                    }
-                    if (abs(y) < 7)
-                        g->fillRect(QRectF(x - unit, top, unit * 2, unit + 1), Qt::white);
-                }
-                if (opt.fx) {
-                    double cycle = fmod(t * .16, 1.);
-                    auto hue = flag(w.color(int(t * .16) % 2 ? c.a : c.b));
-                    hue.setAlpha(int(220 * (1 - cycle)));
-                    g->setPen(QPen(hue, max(1., z * .07)));
-                    g->setBrush(Qt::NoBrush);
-                    g->drawEllipse(mid, z * (1 + cycle * 3), z * (.48 + cycle * 1.44));
-                }
             }
         }
         g->restore();
     }
+}
+QString Game::unit(int j) const {
+    return word("Мечник|Лучник|Копейщик|Щитоносец|Стражник|Знаменосец|Командир",
+                "Swordsman|Archer|Spearman|Shield bearer|Guard|Standard bearer|Captain", World::role(j));
+}
+int Game::armyPoint(const Campaign &c, int side) {
+    int x = 0, y = 0, count = 0;
+    for (int j = side * 8; j < side * 8 + 8; j++) {
+        int id = c.ids[j];
+        if ((c.end < 0 ? w.delegates : w.returning).value(id, -1) != int(&c - w.wars.data()) * 16 + j)
+            continue;
+        if (auto *a = w.person(id)) {
+            x += a->pos % w.n;
+            y += a->pos / w.n;
+            count++;
+        }
+    }
+    return count ? w.at(x / count, y / count) : -1;
 }
