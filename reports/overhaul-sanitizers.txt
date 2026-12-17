@@ -1,0 +1,21 @@
+Test project work/sanitize
+    Start 1: mechanics
+1/8 Test #1: mechanics ........................   Passed    3.55 sec
+    Start 2: gui
+2/8 Test #2: gui ..............................   Passed    9.50 sec
+    Start 3: rc2_migration
+3/8 Test #3: rc2_migration ....................   Passed    0.22 sec
+    Start 4: rc3_migration
+4/8 Test #4: rc3_migration ....................   Passed    0.19 sec
+    Start 5: rc4_migration
+5/8 Test #5: rc4_migration ....................   Passed    0.21 sec
+    Start 6: qwen_migration
+6/8 Test #6: qwen_migration ...................   Passed    0.22 sec
+    Start 7: rc1_synthetic
+7/8 Test #7: rc1_synthetic ....................   Passed    0.22 sec
+    Start 8: living_world_migration
+8/8 Test #8: living_world_migration ...........   Passed    0.21 sec
+
+100% tests passed out of 8
+
+Total Test time (real) =  14.32 sec
