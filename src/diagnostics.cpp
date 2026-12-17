@@ -317,6 +317,20 @@ int diagnostics(Game &a, QString dir) {
     a.zoom = a.target;
     a.refresh();
     shot("village");
+    auto &village = a.w.towns[0];
+    int address = -1;
+    for (int j = 0; j < int(village.houses.size()); j++)
+        if (village.houses[j].capacity() && village.residents[j]) {
+            address = j;
+            break;
+        }
+    check(address >= 0, "inhabited house in player village");
+    a.selected = 0;
+    a.inspect = BuildingInfo;
+    a.sub = address;
+    shot("residence");
+    a.choose(Look);
+
     QTest::keyClick(&a, Qt::Key_F4);
     item("Объявить войну");
     check(a.w.status(0, 1) == AtWar, "declare through council");
@@ -374,6 +388,12 @@ int diagnostics(Game &a, QString dir) {
     a.layer = 13;
     a.refresh();
     shot("conflict");
+    a.observe(0);
+    a.zoom = a.target = 46;
+    shot("watch");
+    a.watchWar = -1;
+    a.focus(a.w.towns[0].pos, 26);
+    a.zoom = a.target;
     a.selected = 0;
     a.inspect = Realm;
     shot("realm");
@@ -410,6 +430,43 @@ int diagnostics(Game &a, QString dir) {
             shot(type == Forest ? "forest" : type == Peak ? "mountains" : "coast");
         }
     }
+    World sandbox;
+    sandbox.generate(conf);
+    a.start(std::move(sandbox));
+    a.zoom = a.target = 30;
+    a.radius = 3;
+    a.tab = 9;
+    int site = a.w.at(64, 64);
+    auto power = [&](int i) {
+        a.choose(i);
+        a.apply(site);
+        a.finishStroke();
+        a.refresh();
+    };
+    power(Deluge);
+    check(a.w.map[site].water(), "flood centre");
+    power(Island);
+    check(a.w.map[site].land(), "island emerges");
+    power(Caldera);
+    check(a.w.map[site].g == Lava, "volcano centre");
+    power(Meteor);
+    check(a.w.map[site].ore == Gems && a.w.map[site].qty == 9, "meteor deposit");
+    a.clock += .33;
+    shot("meteor");
+    power(Drought);
+    check(a.w.map[site].m == 0, "dry soil");
+    power(WildBloom);
+    check(a.w.map[site].f == 100 && a.w.map[site].plant == 8, "bloom");
+    power(Prism);
+    check(a.w.map[site].g == Crystal && a.w.map[site].plant == 9, "crystal grove");
+    World copy;
+    check(copy.unpack(a.w.pack()) && copy.map == a.w.map && copy.log.back().arg == Prism,
+          "powers round trip");
+    a.opt.en = true;
+    a.tab = 5;
+    shot("magic-en");
+    for (int k = 0; k < 11; k++)
+        check(a.art.animals[k][0] != a.art.animals[k][0].flipped(Qt::Horizontal), "directional fauna art");
     return 0;
 }
 

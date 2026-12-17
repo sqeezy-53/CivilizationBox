@@ -188,7 +188,8 @@ void Game::hud() {
     }
     if (clean)
         return;
-    dashboard();story();
+    dashboard();
+    story();
     if (!compact)
         btn(
             {15, 85, 190, 36}, tr2("♛  Дипломатия  ·  F4", "♛  Diplomacy  ·  F4"),
@@ -302,23 +303,24 @@ void Game::hud() {
     }
 }
 void Game::tools() {
-    static const vector<vector<int>> tabs{{1, 2, 3, 4, 5, 6, 7, 8, 64},
+    static const vector<vector<int>> tabs{{1, 2, 3, 4, 5, 6, 7, 8, 64, Island},
                                           {10, 11, 12, 13, 66, 69, 70, 71, 72, 73, 74},
                                           {20, 21, 22, 23, 24, 25, 26, 27, 28},
                                           {80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90},
                                           {30, 31, 32, 33, 34, 35, 36},
-                                          {40, 41, 42, 43, 75, 76, 77, 78, 90},
+                                          {40, 41, 42, 43, 75, 76, 77, 78, 90, WildBloom, Prism},
                                           {50, 51, 52, 53, 60, 61, 62, 63, 64, 67, 68},
                                           {},
-                                          {}};
+                                          {},
+                                          {Meteor, Caldera, Deluge, Drought, Blizzard}};
     double x = sw / 2 - 426, y = sh - 152;
     block({x, y, 852, 138});
     x += 9;
-    for (int k = 0; k < 9; k++) {
-        QString s = word("Земля|Природа|Народы|Фауна|Климат|Магия|Правка|★|Поиск",
-                         "Terrain|Nature|Peoples|Fauna|Climate|Magic|Edit|★|Search", k);
+    for (int k = 0; k < 10; k++) {
+        QString s = word("Земля|Природа|Народы|Фауна|Климат|Магия|Правка|★|Поиск|Бедствия",
+                         "Terrain|Nature|Peoples|Fauna|Climate|Magic|Edit|★|Search|Disasters", k);
         btn(
-            {x + k * 93, y + 8, 89, 29}, s,
+            {x + k * 83, y + 8, 81, 29}, s,
             [this, k] {
                 if (k == 8)
                     edit(tr2("Поиск инструментов", "Search powers"), search);
@@ -335,7 +337,8 @@ void Game::tools() {
     if (tab == 8)
         for (auto &v : tabs)
             for (int i : v)
-                if (toolName(i).contains(search, Qt::CaseInsensitive))
+                if (toolName(i).contains(search, Qt::CaseInsensitive) &&
+                    std::find(items.begin(), items.end(), i) == items.end())
                     items.push_back(i);
     if (items.empty())
         text({x, y + 41, 829, 56},
@@ -360,7 +363,51 @@ void Game::tools() {
                       : rgb(0x1d2d42),
             7, i == tool ? mint() : Color(68, 110, 121, 90));
         QRectF ic(r.center().x() - 15, y + 44, 30, 30);
-        if (i >= 80)
+        if (i >= Meteor && i <= Island) {
+            g->save();
+            g->translate(ic.topLeft());
+            g->scale(2, 2);
+            auto dot = [&](int x, int y, int dx, int dy, int c) { g->fillRect(x, y, dx, dy, rgb(c)); };
+            if (i == Meteor) {
+                for (int k = 0; k < 8; k++)
+                    dot(3 + k, 9 - k, 4, 3, 0xf16146);
+                dot(2, 8, 6, 6, 0xffbb4a);
+                dot(3, 9, 3, 3, 0xfff0a2);
+            }
+            if (i == Caldera) {
+                for (int k = 0; k < 6; k++)
+                    dot(5 - k, 4 + k * 2, 4 + 2 * k, 2, 0xa48686);
+                dot(5, 3, 4, 4, 0xff5532);
+                dot(7, 6, 2, 4, 0xffac47);
+                dot(4, 1, 1, 1, 0xffbc41);
+            }
+            if (i == Deluge || i == Island) {
+                for (int k = 0; k < 3; k++)
+                    dot(1 + k, 9 + k * 2, 12 - k, 1, 0x52dfee);
+                if (i == Island) {
+                    dot(3, 8, 9, 3, 0xffd57f);
+                    dot(7, 4, 1, 5, 0xa36c40);
+                    dot(5, 2, 5, 4, 0x58dc7d);
+                } else
+                    for (int k = 0; k < 3; k++)
+                        dot(3 + 4 * k, 1 + k % 2 * 2, 2, 4, 0x56b5ff);
+            }
+            if (i == WildBloom || i == Drought) {
+                if (i == WildBloom)
+                    dot(7, 6, 1, 8, 0x64ff92);
+                for (int k = 0; k < 8; k++)
+                    dot(6 + round(4 * cos(k * .785)), 5 + round(4 * sin(k * .785)), 2, 2,
+                        i == Drought ? 0xffa638 : 0xff83c4);
+                dot(5, 4, 4, 4, 0xffe26b);
+            }
+            if (i == Prism)
+                for (int k = -6; k <= 6; k++) {
+                    int r = (6 - abs(k)) / 2;
+                    dot(7 - r, 7 + k, r + 1, 1, 0xffa7ff);
+                    dot(8, 7 + k, r, 1, 0x9757e2);
+                }
+            g->restore();
+        } else if (i >= 80 && i <= 90)
             icon(ic, art.animals[i - 80][0]);
         else if (i >= 20 && i < 24)
             icon(ic, art.folk[i - 20][0]);
@@ -413,6 +460,13 @@ void Game::tools() {
                   num(1 + radius * 2);
         if (i == Inspire)
             tip = tr2("Ускорить исследования поселения", "Boost the town’s research");
+        if (i >= Meteor && i <= Island)
+            tip = word(
+                "Оставляет камни и самоцветы|Создаёт лавовое жерло|Затапливает центр кисти|Высушивает "
+                "почву|Восстанавливает почву и цветы|Создаёт кристаллическую рощу|Поднимает сушу с пляжем",
+                "Leaves rocks and gems|Opens a lava vent|Floods the centre|Dries the soil|Restores soil and "
+                "flowers|Creates a crystal grove|Raises a sandy island",
+                i - Meteor);
         if (i == Supplies)
             tip = tr2("Добавить по 90 единиц на склад", "Add 90 of each resource to storage");
         if (i == Upgrade)

@@ -15,7 +15,8 @@ inline Color flag(int i) {
                               0xffafa3, 0x988afa, 0x68d694, 0xf9b358}[i % 12]);
 }
 struct Art {
-    QImage plants[10], folk[4][2], animals[11][2], left[11][2], house[4][Buildings], peak, ship, logo, sky, gem;
+    QImage plants[10], folk[4][2], animals[11][2], left[11][2], house[4][Buildings], peak, ship, logo, sky,
+        gem;
     QHash<int, QImage> frames;
     QImage variants[4][Buildings][24];
     const QImage &facade(int race, int kind, int seed, int level);

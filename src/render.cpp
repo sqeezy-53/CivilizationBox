@@ -65,7 +65,7 @@ void Game::render() {
     g->save();
     g->setClipRect(mapRect);
     bool detail = z * opt.detail >= 350;
-    if ((layer == 0 || layer == 10 || layer == 1 || layer == 2 || layer>=11) && detail) {
+    if ((layer == 0 || layer == 10 || layer == 1 || layer == 2 || layer >= 11) && detail) {
         for (int y = y0; y < y1; y++)
             for (int x = x0; x < x1; x++) {
                 int p = y * w.n + x;
@@ -165,7 +165,8 @@ void Game::render() {
                         scale *= .64;
                     if (z > 12)
                         pt.rx() += sin(clock * 1.4 + p) * .04 * z;
-                    if(!t.tree() || z<10)stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
+                    if (!t.tree() || z < 10)
+                        stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
                 } else if (t.qty && z > 8) {
                     if (t.ore == Gems)
                         stampImage(art.gem, pt, z * .66);
@@ -200,7 +201,7 @@ void Game::render() {
             stampImage(art.ship, screen(l.route[q]) + QPointF(0, sin(clock * 2) * 2), max(12., z * 1.8));
         }
     }
-    if (layer == 0 || layer == 10 || layer == 1 || layer == 2 || layer>=11) {
+    if (layer == 0 || layer == 10 || layer == 1 || layer == 2 || layer >= 11) {
         if (profiling)
             paintTime.start();
         actors();
@@ -287,7 +288,10 @@ void Game::render() {
         int p = under(mouse);
         if (p >= 0) {
             auto pt = screen(p);
-            double d = (tool == Look || tool >= 80 || tool == Pick || tool == Fill ? 1 : radius * 2 + 1) * z;
+            double d = (tool == Look || (tool >= 80 && tool < Meteor) || tool == Pick || tool == Fill
+                            ? 1
+                            : radius * 2 + 1) *
+                       z;
             g->setPen(QPen(QColor(246, 255, 220, 216), 1.6));
             g->setBrush(Color(237, 236, 136, 35));
             if (!shape && d > z)
@@ -295,6 +299,23 @@ void Game::render() {
             else
                 g->drawRect(QRectF(pt.x() - d / 2, pt.y() - d / 2, d, d));
         }
+    }
+    if (opt.fx && pulse >= 0 && clock - pulseTime < 1.3) {
+        double f = (clock - pulseTime) / 1.3, r = (pulseRadius + .5) * z;
+        auto p = screen(pulse);
+        auto c = rgb(array<int, 7>{0xffc15d, 0xff7344, 0x66eeff, 0xffab5d, 0x84ff91, 0xf38bff,
+                                   0x65efdf}[power - Meteor]);
+        c.setAlpha(int(245 * (1 - f)));
+        g->save();
+        g->setPen(QPen(c, 3));
+        g->setBrush(Qt::NoBrush);
+        g->drawEllipse(p, r * f, r * f);
+        for (int i = 0; i < 36; i++) {
+            double a = i * .17453 + f, h = r * sqrt(f) * (.55 + .15 * (i % 4));
+            auto loc = p + QPointF(h * cos(a), h * sin(a) - sin(f * 3.14) * z * (i % 4) * .35);
+            g->fillRect(QRectF(loc, QSizeF(4, 4)), i % 3 ? c : Color(255, 255, 255, c.alpha()));
+        }
+        g->restore();
     }
     if (opt.fx)
         for (auto &b : particles) {
@@ -360,7 +381,7 @@ void Game::territory() {
                 disputed = true;
         }
         Color c = disputed ? rgb(0xff475d) : palette[i];
-        c.setAlpha(edge?200:(layer==12?125:86)*fill/100);
+        c.setAlpha(edge ? 200 : (layer == 12 ? 125 : 86) * fill / 100);
         reinterpret_cast<QRgb *>(borders.scanLine(p / w.n))[p % w.n] = qPremultiply(c.rgba());
     }
 }

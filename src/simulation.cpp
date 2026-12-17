@@ -268,34 +268,45 @@ void World::citizens() {
     // Rotate introductions at seasonal gatherings. A surname can survive
     // thousands of years, so compare close ancestry rather than surnames alone.
     bool gathering = day % 12 == 0;
-    auto lineage=[&](const Person &a){
-      array<int,7> kin{a.id,a.pa,a.pb};
-      int j=3;
-      for(int id:{a.pa,a.pb}){
-        if(auto *p=person(id)){kin[j]=p->pa;kin[j+1]=p->pb;}
-        else if(id){
-          if(familyIndex.size()!=qsizetype(dead.size())){
-            for(int i=int(dead.size())-1;i>=0;i--)
-              familyIndex.insert(dead[i].id,i);
-          }
-          int i=familyIndex.value(id,-1);
-          if(i>=0 && i<int(dead.size())&&dead[i].id==id){kin[j]=dead[i].pa;kin[j+1]=dead[i].pb;}
-          else kin[j]=-1;
+    auto lineage = [&](const Person &a) {
+        array<int, 7> kin{a.id, a.pa, a.pb};
+        int j = 3;
+        for (int id : {a.pa, a.pb}) {
+            if (auto *p = person(id)) {
+                kin[j] = p->pa;
+                kin[j + 1] = p->pb;
+            } else if (id) {
+                if (familyIndex.size() != qsizetype(dead.size())) {
+                    for (int i = int(dead.size()) - 1; i >= 0; i--)
+                        familyIndex.insert(dead[i].id, i);
+                }
+                int i = familyIndex.value(id, -1);
+                if (i >= 0 && i < int(dead.size()) && dead[i].id == id) {
+                    kin[j] = dead[i].pa;
+                    kin[j + 1] = dead[i].pb;
+                } else
+                    kin[j] = -1;
+            }
+            j += 2;
         }
-        j+=2;
-      }
-      return kin;
+        return kin;
     };
-    for (auto &v : singles){
-        if(gathering && v.size()>2) std::rotate(v.begin(),v.begin()+1,v.end());
+    for (auto &v : singles) {
+        if (gathering && v.size() > 2)
+            std::rotate(v.begin(), v.begin() + 1, v.end());
         for (size_t k = 1; k < v.size(); k += 2) {
             auto &a = *person(v[k]);
             auto &b = *person(v[k - 1]);
-            if(a.family==b.family && !gathering)continue;
-            if(a.pa||b.pa){
-            auto x=lineage(a),y=lineage(b);bool related=false;
-            for(int id:x)if(id && std::find(y.begin(),y.end(),id)!=y.end())related=true;
-            if(related)continue;
+            if (a.family == b.family && !gathering)
+                continue;
+            if (a.pa || b.pa) {
+                auto x = lineage(a), y = lineage(b);
+                bool related = false;
+                for (int id : x)
+                    if (id && std::find(y.begin(), y.end(), id) != y.end())
+                        related = true;
+                if (related)
+                    continue;
             }
             {
                 a.mate = b.id;
@@ -306,12 +317,16 @@ void World::citizens() {
     std::erase_if(people, [&](auto &a) {
         if (a.hp > 0)
             return false;
-        familyIndex.insert(a.id,int(dead.size()));dead.push_back({a.id, a.race, a.pa, a.pb, a.family, a.born, day, a.gen});
+        familyIndex.insert(a.id, int(dead.size()));
+        dead.push_back({a.id, a.race, a.pa, a.pb, a.family, a.born, day, a.gen});
         if (a.id == controlled)
             controlled = 0;
         return true;
     });
-    while(dead.size()>120000){dead.erase(dead.begin(),dead.begin()+5000);familyIndex.clear();}
+    while (dead.size() > 120000) {
+        dead.erase(dead.begin(), dead.begin() + 5000);
+        familyIndex.clear();
+    }
     people.insert(people.end(), children.begin(), children.end());
     census();
     for (auto &a : people)

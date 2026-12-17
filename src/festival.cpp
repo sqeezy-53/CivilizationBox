@@ -23,7 +23,7 @@ void Game::camera(double dt) {
                 }
         if (mode == 2)
             for (auto &l : w.links)
-                if (l.sea && l.leg>=0 && l.leg<int(l.route.size())) {
+                if (l.sea && l.leg >= 0 && l.leg < int(l.route.size())) {
                     p = l.route[l.leg];
                     break;
                 }
@@ -34,15 +34,18 @@ void Game::camera(double dt) {
         } else if (p < 0 && !w.towns.empty())
             p = w.towns[(scene / 4 + mode) % w.towns.size()].pos;
         if (p >= 0) {
-            scenePoint=p;target=mode==0?43:mode==2?17:28;
- if(scene==1)focus(p,target);
+            scenePoint = p;
+            target = mode == 0 ? 43 : mode == 2 ? 17 : 28;
+            if (scene == 1)
+                focus(p, target);
         }
     }
-    if(cinema && !following && scenePoint>=0){
- double ease=1-exp(-dt*2.);
- cx+=(scenePoint%w.n+.5-cx)*ease;cy+=(scenePoint/w.n+.5-cy)*ease;
- }
- if (watchWar < 0 || watchWar >= int(w.wars.size()) || following)
+    if (cinema && !following && scenePoint >= 0) {
+        double ease = 1 - exp(-dt * 2.);
+        cx += (scenePoint % w.n + .5 - cx) * ease;
+        cy += (scenePoint / w.n + .5 - cy) * ease;
+    }
+    if (watchWar < 0 || watchWar >= int(w.wars.size()) || following)
         return;
     auto &c = w.wars[watchWar];
     int p = viewMode == 2 ? w.towns[c.b].pos : viewMode == 1 || c.end >= 0 ? w.towns[c.a].pos : c.grove;
@@ -191,7 +194,7 @@ void Game::banners() {
                     continue;
                 bool move = a->prev != a->pos, rest = a->act == Resting;
                 double beat = fmod(t * .27 + j * .36, 1.), bounce = rest ? .04 : move ? .12 : .17;
-                double s = z * 1.38;
+                double s = z * 1.19;
                 g->save();
                 g->translate(p);
                 g->scale(sign * s / 24, s / 24);
@@ -228,6 +231,11 @@ void Game::banners() {
                 if (!move && !rest && t > 8 && opt.fx) {
                     auto loc = p * (1 - beat) + mid * beat + QPointF(0, -z * (.6 + sin(beat * 3.14) * 1.25));
                     double d = max(2., z * .12);
+                    for (int k = 1; k <= 5; k++) {
+                        auto trail = loc + (p - mid) * (.018 * k) + QPointF(0, -z * .32 * k * .18);
+                        double r = d * (1. - k * .15);
+                        g->fillRect(QRectF(trail.x() - r, trail.y() - r, r * 2, r * 2), col);
+                    }
                     g->fillRect(QRectF(loc.x() - d, loc.y() - d, 2 * d, 2 * d), col);
                     g->fillRect(QRectF(loc.x() - .4 * d, loc.y() - .4 * d, d, d), Qt::white);
                 }
@@ -238,7 +246,32 @@ void Game::banners() {
                 g->fillRect(QRectF(mid.x() + cos(a) * r, mid.y() + sin(a) * r - z * .75, z * .09, z * .09),
                             k % 2 ? gold() : mint());
             }
-            text({mid.x() - z, mid.y() - z * 1.95, 2 * z, z * 2}, "✦", int(z * 1.2), gold());
+            // The crystal fills with the two realms' colours on alternating beats.
+            if (z >= 9) {
+                auto center = mid + QPointF(0, -z * (1.05 + .14 * sin(t * .8)));
+                double unit = z / 20;
+                for (int y = -11; y <= 11; ++y) {
+                    int r = 1 + (11 - abs(y)) * 2 / 3;
+                    auto x = center.x(), top = center.y() + y * unit;
+                    g->fillRect(QRectF(x - (r + 1) * unit, top, 2 * (r + 1) * unit, unit + 1), rgb(0x302344));
+                    for (int side : {-1, 1}) {
+                        Color c1 = flag(w.color(side < 0 ? c.a : c.b));
+                        g->fillRect(
+                            QRectF(x + (side < 0 ? -r * unit : 0), top, r * unit, unit + 1),
+                            blend(c1, Qt::white, clamp(.24 + .20 * sin(t * .68 + y * .34 + side), 0., 1.)));
+                    }
+                    if (abs(y) < 7)
+                        g->fillRect(QRectF(x - unit, top, unit * 2, unit + 1), Qt::white);
+                }
+                if (opt.fx) {
+                    double cycle = fmod(t * .16, 1.);
+                    auto hue = flag(w.color(int(t * .16) % 2 ? c.a : c.b));
+                    hue.setAlpha(int(220 * (1 - cycle)));
+                    g->setPen(QPen(hue, max(1., z * .07)));
+                    g->setBrush(Qt::NoBrush);
+                    g->drawEllipse(mid, z * (1 + cycle * 3), z * (.48 + cycle * 1.44));
+                }
+            }
         }
         g->restore();
     }

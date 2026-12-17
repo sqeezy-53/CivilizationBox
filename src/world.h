@@ -128,6 +128,7 @@ enum EventKind {
     Resettle,
     WarStarted,
     WarEnded,
+    Wonder,
     EventCount
 };
 enum Action { Working, Eating, Resting, Talking, Hauling, Playing, Seeking, Steered };
@@ -294,7 +295,8 @@ struct World {
     vector<int> street(int a, int b, bool bridge) const;
     int approach(Person &, int dest, int reach = 0);
     vector<Person> people;
-    vector<Ancestor> dead; QHash<int,int> familyIndex;
+    vector<Ancestor> dead;
+    QHash<int, int> familyIndex;
     vector<Beast> beasts;
     vector<Town> towns;
     vector<Link> links;

@@ -34,15 +34,23 @@ void Game::actors() {
     };
     vector<Item> queue;
     queue.reserve(512);
- if(z>=10 && z*opt.detail>=350){
- for(int y=max(0,int(cy-sh/(2*z))-3);y<min(w.n,int(cy+sh/(2*z))+4);++y)
- for(int x=max(0,int(cx-sw/(2*z))-3);x<min(w.n,int(cx+sw/(2*z))+4);++x){
- int p=y*w.n+x;auto &u=w.map[p];if(!u.tree())continue;
- auto h=hash32(p);auto pt=screen(p)+QPointF((int(h%19)-9)*.026*z,(int(h/20%15)-7)*.029*z);
- if(opt.fx)pt.rx()+=sin(clock*1.4+p)*.04*z;
- queue.push_back({pt,nullptr,&art.plants[u.plant],z*(1.55*(u.age<14?.64:1.)*.81+h%31*.017),-3});
- }}
- 
+    if (z >= 10 && z * opt.detail >= 350) {
+        for (int y = max(0, int(cy - sh / (2 * z)) - 3); y < min(w.n, int(cy + sh / (2 * z)) + 4); ++y)
+            for (int x = max(0, int(cx - sw / (2 * z)) - 3); x < min(w.n, int(cx + sw / (2 * z)) + 4); ++x) {
+                int p = y * w.n + x;
+                auto &u = w.map[p];
+                if (!u.tree())
+                    continue;
+                auto h = hash32(p);
+                auto pt =
+                    screen(p) + QPointF((int(h % 19) - 9) * .026 * z, (int(h / 20 % 15) - 7) * .029 * z);
+                if (opt.fx)
+                    pt.rx() += sin(clock * 1.4 + p) * .04 * z;
+                queue.push_back({pt, nullptr, &art.plants[u.plant],
+                                 z * (1.55 * (u.age < 14 ? .64 : 1.) * .81 + h % 31 * .017), -3});
+            }
+    }
+
     auto visible = [&](QPointF p, double m) {
         return p.x() > -m && p.x() < sw + m && p.y() > -m && p.y() < sh + 2 * m;
     };
@@ -83,7 +91,9 @@ void Game::actors() {
             g->fillRect(QRectF(b.x() - z, b.y() - .2 * z, z * min(2., t.labor / 10.), z * .15), gold());
         }
     }
-    if(animalLeft.size()>20000)animalLeft.clear(); if (z > 5)
+    if (animalLeft.size() > 20000)
+        animalLeft.clear();
+    if (z > 5)
         for (auto &b : w.beasts) {
             auto t = screen(b.pos);
             if (!visible(t, 2 * z))
@@ -92,12 +102,15 @@ void Game::actors() {
             if (w.dist(b.pos, b.prev) == 1)
                 t = t * f + screen(b.prev) * (1 - f);
             int pose = b.pos == b.prev ? 0 : int((w.day + f) * 2 + b.id) % 2;
-            int dx=b.pos%w.n-b.prev%w.n;
- if(dx)animalLeft[b.id]=dx<0;
- auto &mirrored=art.left[b.type][pose];
- auto &im=art.animals[b.type][pose];
- if(mirrored.isNull())mirrored=im.flipped(Qt::Horizontal);
- queue.push_back({t,nullptr,animalLeft.value(b.id)?&mirrored:&im,z*(b.type==0||b.type==7?.72:.94),-1});
+            int dx = b.pos % w.n - b.prev % w.n;
+            if (dx)
+                animalLeft[b.id] = dx < 0;
+            auto &mirrored = art.left[b.type][pose];
+            auto &im = art.animals[b.type][pose];
+            if (mirrored.isNull())
+                mirrored = im.flipped(Qt::Horizontal);
+            queue.push_back({t, nullptr, animalLeft.value(b.id) ? &mirrored : &im,
+                             z * (b.type == 0 || b.type == 7 ? .72 : .94), -1});
         }
     if (z > 2)
         for (auto &a : w.people) {
@@ -121,7 +134,7 @@ void Game::actors() {
             jobTime.start();
         if (!i.person) {
             if (i.category < 0) {
-                stamp(*i.sprite,b,s,i.category==-3?.83:.79);
+                stamp(*i.sprite, b, s, i.category == -3 ? .83 : .79);
                 continue;
             }
             // Dim a roof while a followed resident is walking behind it.
@@ -133,15 +146,21 @@ void Game::actors() {
             }
             if (behind)
                 g->setOpacity(.42);
-            stamp(*i.sprite,b,s,.93);
- if(i.category==Mill && z>7){
- g->save();g->translate(b.x()-s*.14,b.y()-s*.57);
- g->rotate(opt.fx?fmod(clock*34,90.):0.);
- for(int j=0;j<4;j++){g->rotate(90);g->fillRect(QRectF(-.04*s,-.39*s,.08*s,.4*s),rgb(0x482f38));g->fillRect(QRectF(-.07*s,-.37*s,.08*s,.26*s),rgb(0xffdf99));}
- g->restore();
- }
- if(i.category==House && opt.fx && z>15 && w.season()==3)
- g->fillRect(QRectF(b.x()-s*.36,b.y()-s*.39,s*.72,.04*s),Color(233,250,255,190));
+            stamp(*i.sprite, b, s, .93);
+            if (i.category == Mill && z > 7) {
+                g->save();
+                g->translate(b.x() - s * .14, b.y() - s * .57);
+                g->rotate(opt.fx ? fmod(clock * 34, 90.) : 0.);
+                for (int j = 0; j < 4; j++) {
+                    g->rotate(90);
+                    g->fillRect(QRectF(-.04 * s, -.39 * s, .08 * s, .4 * s), rgb(0x482f38));
+                    g->fillRect(QRectF(-.07 * s, -.37 * s, .08 * s, .26 * s), rgb(0xffdf99));
+                }
+                g->restore();
+            }
+            if (i.category == House && opt.fx && z > 15 && w.season() == 3)
+                g->fillRect(QRectF(b.x() - s * .36, b.y() - s * .39, s * .72, .04 * s),
+                            Color(233, 250, 255, 190));
             if (profiling)
                 costs[2] += jobTime.nsecsElapsed();
             if (behind)
@@ -210,9 +229,12 @@ void Game::actors() {
         }
         if (z >= 28 && a.act == Resting && !moving && a.id != w.controlled)
             text({b.x() + s * .17, b.y() - s * 1.41, 23, 22}, "z", 12, rgb(0xe4efff), Qt::AlignCenter, true);
-        if(opt.fx && moving && z>18 && w.map[a.pos].road==1){
- double f=fmod(phase*2,1.);g->fillRect(QRectF(b.x()-dx*z*.32,b.y()-z*.18*f,z*.1,z*.1),Color(255,221,162,int(125*(1-f))));}
- if (a.id == highlight) {
+        if (opt.fx && moving && z > 18 && w.map[a.pos].road == 1) {
+            double f = fmod(phase * 2, 1.);
+            g->fillRect(QRectF(b.x() - dx * z * .32, b.y() - z * .18 * f, z * .1, z * .1),
+                        Color(255, 221, 162, int(125 * (1 - f))));
+        }
+        if (a.id == highlight) {
             if (a.goal >= 0 && a.goal != a.pos && z >= 14 && !w.controlled) {
                 auto dest = screen(a.goal);
                 g->setBrush(Qt::NoBrush);

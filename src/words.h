@@ -49,6 +49,9 @@ QString Game::climate() const {
     return word("Ясно|Дождь|Снег|Засуха|Ливень|Сияние", "Clear|Rain|Snow|Drought|Downpour|Aurora", w.weather);
 }
 QString Game::toolName(int i) const {
+    if (i >= Meteor && i <= Island)
+        return word("Метеор|Вулкан|Потоп|Засуха|Цветение|Призма|Остров",
+                    "Meteor|Volcano|Flood|Drought|Bloom|Prism|Island", i - Meteor);
     if (i >= 80)
         return beast(i - 80);
     if (i >= 60)
@@ -73,6 +76,8 @@ QString Game::toolName(int i) const {
     }
 }
 QString Game::eventText(const Event &e) const {
+    if (e.kind == Wonder)
+        return e.arg >= Meteor && e.arg <= Island ? toolName(e.arg) : tr2("Чудо", "Wonder");
     QString name = e.town >= 0 ? w.towns[e.town].name : "";
     QString x =
         word("Основано поселение|Возникло королевство|Смена правителя|Открытие|Союз|Спор за "

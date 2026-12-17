@@ -375,53 +375,78 @@ int main(int argc, char **argv) {
     fixed.laws[Borders] = false;
     check(!fixed.command(0, 1, Union), "fixed borders");
     World block;
-    c.preset=10;block.generate(c);
-    int plaza=block.at(50,50);
-    block.found(plaza,0,9);
-    auto &town=block.towns.front();
-    auto addBuilding=[&](int pos,int type){
-        town.houses.push_back({pos,type});
+    c.preset = 10;
+    block.generate(c);
+    int plaza = block.at(50, 50);
+    block.found(plaza, 0, 9);
+    auto &town = block.towns.front();
+    auto addBuilding = [&](int pos, int type) {
+        town.houses.push_back({pos, type});
         town.b[type]++;
-        block.map[pos].road=3;
+        block.map[pos].road = 3;
     };
-    addBuilding(plaza+1,House);
-    addBuilding(plaza+4,Farm);
-    for(auto &a:block.people){a.home=0;a.job=Farmer;a.family=1;}
+    addBuilding(plaza + 1, House);
+    addBuilding(plaza + 4, Farm);
+    for (auto &a : block.people) {
+        a.home = 0;
+        a.job = Farmer;
+        a.family = 1;
+    }
     block.assignBuildings();
-    check(town.residents[0]==7 && town.homeless==2 && block.people[7].home==-1,"nine relatives and seven beds");
-    check(town.workers[1]==6 && block.people[6].workplace==-1,"farm has six jobs");
-    addBuilding(plaza+7,House);
+    check(town.residents[0] == 7 && town.homeless == 2 && block.people[7].home == -1,
+          "nine relatives and seven beds");
+    check(town.workers[1] == 6 && block.people[6].workplace == -1, "farm has six jobs");
+    addBuilding(plaza + 7, House);
     block.assignBuildings();
-    check(block.people[7].home==2 && town.residents[2]==2,"full family house skipped");
-    block.spawn(plaza,0,4);block.assignBuildings();
-    check(town.residents[2]==6,"one vacancy at nonzero index");
-    block.spawn(plaza,0,2);block.assignBuildings();
-    check(town.residents[2]==7 && town.homeless==1,"last vacancy reserved exactly once");
-    block.people.erase(block.people.begin());block.assignBuildings();
-    check(town.residents[0]==7 && town.homeless==0 && block.people.back().home==0,"vacancy after departure");
-    auto &sleeper=block.people.front();sleeper.energy=6;sleeper.pos=plaza-5;
-    block.rules[Birth]=false;block.rules[Hunger]=false;
+    check(block.people[7].home == 2 && town.residents[2] == 2, "full family house skipped");
+    block.spawn(plaza, 0, 4);
+    block.assignBuildings();
+    check(town.residents[2] == 6, "one vacancy at nonzero index");
+    block.spawn(plaza, 0, 2);
+    block.assignBuildings();
+    check(town.residents[2] == 7 && town.homeless == 1, "last vacancy reserved exactly once");
+    block.people.erase(block.people.begin());
+    block.assignBuildings();
+    check(town.residents[0] == 7 && town.homeless == 0 && block.people.back().home == 0,
+          "vacancy after departure");
+    auto &sleeper = block.people.front();
+    sleeper.energy = 6;
+    sleeper.pos = plaza - 5;
+    block.rules[Birth] = false;
+    block.rules[Hunger] = false;
     block.citizens();
-    check(sleeper.energy==6 && !sleeper.inside && sleeper.commute==1,"no recovery on way home");
-    for(int i=0;i<12&&!sleeper.inside;i++)block.citizens();
-    check(sleeper.inside && sleeper.energy>6 && block.dist(sleeper.pos,plaza+1)==1,"recovery after entering");
+    check(sleeper.energy == 6 && !sleeper.inside && sleeper.commute == 1, "no recovery on way home");
+    for (int i = 0; i < 12 && !sleeper.inside; i++)
+        block.citizens();
+    check(sleeper.inside && sleeper.energy > 6 && block.dist(sleeper.pos, plaza + 1) == 1,
+          "recovery after entering");
     World restored;
-    check(restored.unpack(block.pack()) && restored.people.front().inside,"CBOX005 indoor state");
-    for(int i=0;i<10;i++)block.citizens();
-    check(!sleeper.inside && sleeper.energy>60,"leave after sleep");
-    restored.towns[0].houses.clear();restored.assignBuildings();
-    check(restored.people.front().home==-1&&!restored.people.front().inside && restored.people.front().workplace==-1,"eviction and closed workplace");
-    block.map[plaza-1].plant=3;
-    Person walker;walker.pos=plaza;block.beginTraffic();
-    check(block.approach(walker,plaza-2)!=plaza-1,"tree blocks movement");
-    auto around=block.path(plaza,plaza-2,false,200,true);
-    check(!around.empty() && std::find(around.begin(),around.end(),plaza-1)==around.end(),"path around tree");
-    World gathering;gathering.scenario(7);
-    check(!gathering.delegates.empty(),"actual citizens at event");
-    auto participants=gathering.delegates;
-    for(int id:participants.keys())check(gathering.person(id)!=nullptr,"participant identity");
-    auto total=gathering.people.size();
-    gathering.finish(gathering.wars.front(),false);
-    check(gathering.delegates.empty()&&gathering.people.size()==total,"participants return without duplication");
+    check(restored.unpack(block.pack()) && restored.people.front().inside, "CBOX005 indoor state");
+    for (int i = 0; i < 10; i++)
+        block.citizens();
+    check(!sleeper.inside && sleeper.energy > 60, "leave after sleep");
+    restored.towns[0].houses.clear();
+    restored.assignBuildings();
+    check(restored.people.front().home == -1 && !restored.people.front().inside &&
+              restored.people.front().workplace == -1,
+          "eviction and closed workplace");
+    block.map[plaza - 1].plant = 3;
+    Person walker;
+    walker.pos = plaza;
+    block.beginTraffic();
+    check(block.approach(walker, plaza - 2) != plaza - 1, "tree blocks movement");
+    auto around = block.path(plaza, plaza - 2, false, 200, true);
+    check(!around.empty() && std::find(around.begin(), around.end(), plaza - 1) == around.end(),
+          "path around tree");
+    World gathering;
+    gathering.scenario(7);
+    check(!gathering.delegates.empty(), "actual citizens at event");
+    auto participants = gathering.delegates;
+    for (int id : participants.keys())
+        check(gathering.person(id) != nullptr, "participant identity");
+    auto total = gathering.people.size();
+    gathering.finish(gathering.wars.front(), false);
+    check(gathering.delegates.empty() && gathering.people.size() == total,
+          "participants return without duplication");
     cout << checks << " checks\n";
 }

@@ -185,7 +185,9 @@ void Game::step(double dt) {
             }
             following = true;
         } else {
-            watchWar=-1;cinema=false;following = false;
+            watchWar = -1;
+            cinema = false;
+            following = false;
             cx += dx * dt * 6.6 * opt.speed / zoom;
             cy += dy * dt * 6.6 * opt.speed / zoom;
         }
@@ -196,7 +198,8 @@ void Game::step(double dt) {
         zoom = target;
     cx = clamp(cx + (anchorX - sw / 2) * (1 / z - 1 / zoom), 0., double(w.n));
     cy = clamp(cy + (anchorY - sh / 2) * (1 / z - 1 / zoom), 0., double(w.n));
-    camera(dt);if (following) {
+    camera(dt);
+    if (following) {
         auto *a = w.person(selected);
         if (a) {
             auto position = residentPoint(*a);
@@ -231,7 +234,7 @@ void Game::step(double dt) {
 }
 int diagnostics(Game &game, QString dir);
 int motion(Game &game, QString dir);
-int film(Game &,QString);
+int film(Game &, QString);
 int profileGame(Game &a);
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -239,7 +242,8 @@ int main(int argc, char **argv) {
     app.setOrganizationName("");
     bool capture = argc > 2 && QString(argv[1]) == "--motion";
     bool profile = argc > 1 && QString(argv[1]) == "--profile";
-    bool record=argc>2&&QString(argv[1])=="--film";bool test = record||profile || capture || (argc > 2 && QString(argv[1]) == "--check-ui");
+    bool record = argc > 2 && QString(argv[1]) == "--film";
+    bool test = record || profile || capture || (argc > 2 && QString(argv[1]) == "--check-ui");
     if (argc > 1 && QString(argv[1]) == "--smoke") {
         app.setApplicationName("CivilizationBox-QA");
         Game game;
@@ -284,7 +288,8 @@ int main(int argc, char **argv) {
         app.setProperty("testPath", scratch.path());
     }
     Game game(test);
-    if(record)return film(game,argv[2]);
+    if (record)
+        return film(game, argv[2]);
     if (profile)
         return profileGame(game);
     if (capture)

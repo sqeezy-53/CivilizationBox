@@ -57,7 +57,14 @@ enum Tool {
     Fill,
     Pick,
     Biome = 60,
-    AnimalTool = 80
+    AnimalTool = 80,
+    Meteor = 91,
+    Caldera,
+    Deluge,
+    Drought,
+    WildBloom,
+    Prism,
+    Island
 };
 struct SettingsData {
     bool en = false, names = true, tips = true, autosave = true, lights = true, water = true, fx = true,
@@ -101,10 +108,13 @@ struct Game : QWidget {
     void observe(int i);
     void story();
     void camera(double dt);
-    int watchWar=-1,viewMode=0,fill=100,pickRealm=-1;
-    bool cinema=false;int scenePoint=-1; QHash<int,bool> animalLeft;
-    double cut=0;
-    int scene=0;
+    int watchWar = -1, viewMode = 0, fill = 100, pickRealm = -1;
+    bool cinema = false;
+    int scenePoint = -1, pulse = -1, power = 0, pulseRadius = 0;
+    double pulseTime = 0;
+    QHash<int, bool> animalLeft;
+    double cut = 0;
+    int scene = 0;
     QString relation(int i) const;
     Color treatyColor(int i) const;
     bool profiling = false;

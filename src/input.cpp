@@ -108,7 +108,10 @@ void Game::closePanel() {
     setPage(Menu);
 }
 void Game::start(World &&world) {
-    watchWar=-1;cinema=false;pickRealm=-1;areaSeason = -1;
+    watchWar = -1;
+    cinema = false;
+    pickRealm = -1;
+    areaSeason = -1;
     skipEnd = 0;
     clean = false;
     realmA = 0;
@@ -127,7 +130,10 @@ void Game::start(World &&world) {
     redo.clear();
     stroke.clear();
     particles.clear();
-    facing.clear();animalLeft.clear();scenePoint=-1;
+    pulse = -1;
+    facing.clear();
+    animalLeft.clear();
+    scenePoint = -1;
     actorHits.clear();
     controlPrev = -1;
     stamp.clear();
@@ -286,10 +292,11 @@ void Game::apply(int p) {
                 int j = w.offset(p, w.rnd(2 * radius + 1) - radius, w.rnd(2 * radius + 1) - radius);
                 w.spawn(j >= 0 && w.map[j].land() ? j : p, race);
             }
-        w.assignBuildings();lesson(2);
+        w.assignBuildings();
+        lesson(2);
         return;
     }
-    if (tool >= AnimalTool) {
+    if (tool >= AnimalTool && tool < Meteor) {
         auto n = w.beasts.size();
         w.animal(p, tool - AnimalTool);
         if (w.beasts.size() == n)
@@ -319,7 +326,8 @@ void Game::apply(int p) {
             if (best >= 0) {
                 auto &h = t.houses[best];
                 h.level++;
-                t.b[h.kind]++;w.assignBuildings();
+                t.b[h.kind]++;
+                w.assignBuildings();
             } else
                 toastMsg(tr2("Нет доступных улучшений", "No upgrade available"));
         }
@@ -389,6 +397,14 @@ void Game::apply(int p) {
             u.road = 0;
         }
     };
+    if (tool >= Meteor && tool <= Island) {
+        pulse = p;
+        power = tool;
+        pulseRadius = radius;
+        pulseTime = clock;
+        w.event(Wonder, -1, tool, p);
+        toastMsg(toolName(tool));
+    }
     if (tool == Fill) {
         int src = w.map[p].g, dst = w.map[p].water() ? Plain : Sea;
         vector<int> q{p};
@@ -415,6 +431,38 @@ void Game::apply(int p) {
             remember(j);
             if (tool == Paste)
                 u = stamp[(y + r) * (2 * r + 1) + x + r];
+            if (tool >= Meteor && tool <= Island) {
+                int d = x * x + y * y;
+                bool core = d <= r * r / 3;
+                if (tool == Island && u.water())
+                    terrainTile(u, core ? Plain : Sand);
+                if (tool == Caldera)
+                    terrainTile(u, core ? Lava : Hill);
+                if (tool == Deluge)
+                    terrainTile(u, core ? Lake : Swamp);
+                if (tool == Meteor) {
+                    terrainTile(u, core ? Crystal : Hill);
+                    u.ore = core ? Gems : Stone;
+                    u.qty = core ? 9 : 24;
+                }
+                if (tool == Prism && u.land() && !u.road) {
+                    terrainTile(u, Crystal);
+                    u.plant = 9;
+                }
+                if (tool == WildBloom && u.land() && !u.road) {
+                    u.f = 100;
+                    u.m = 88;
+                    u.plant = 8;
+                    u.age = 42;
+                }
+                if (tool == Drought && u.land()) {
+                    u.m = 0;
+                    u.f /= 3;
+                    u.plant = 0;
+                    u.t = 90;
+                }
+                continue;
+            }
             if (tool >= Biome)
                 terrainTile(u, tool - Biome);
             if (tool >= Land && tool <= Stream)
@@ -485,7 +533,8 @@ void Game::reconcile() {
                 w.map[h.pos].road = 3;
                 w.mark(h.pos);
             }
-    w.assignBuildings();territory();
+    w.assignBuildings();
+    territory();
 }
 void Game::finishStroke() {
     painting = false;
@@ -551,7 +600,9 @@ void Game::mousePressEvent(QMouseEvent *e) {
         return;
     if (e->button() == Qt::MiddleButton) {
         drag = mouse;
-        watchWar=-1;cinema=false;panning = true;
+        watchWar = -1;
+        cinema = false;
+        panning = true;
         following = false;
         return;
     }
@@ -564,10 +615,24 @@ void Game::mousePressEvent(QMouseEvent *e) {
         return;
     }
     if (e->button() == Qt::LeftButton) {
-        if(pickRealm>=0&&p<int(lands.size())){
-          int i=lands[p];if(i>=0){int r=w.towns[i].realm;if(w.sovereign(r)){
-            if(!pickRealm){realmA=r;pickRealm=1;}else if(r!=realmA){realmB=r;pickRealm=-1;desk=0;setPage(Council);}
-          }}return;}
+        if (pickRealm >= 0 && p < int(lands.size())) {
+            int i = lands[p];
+            if (i >= 0) {
+                int r = w.towns[i].realm;
+                if (w.sovereign(r)) {
+                    if (!pickRealm) {
+                        realmA = r;
+                        pickRealm = 1;
+                    } else if (r != realmA) {
+                        realmB = r;
+                        pickRealm = -1;
+                        desk = 0;
+                        setPage(Council);
+                    }
+                }
+            }
+            return;
+        }
         if (w.controlled) {
             walkTo(p);
             return;
@@ -661,8 +726,22 @@ void Game::keyPressEvent(QKeyEvent *e) {
             skipEnd = 0;
         return;
     }
-    if(page==Play&&k==Qt::Key_F6&&!e->isAutoRepeat()){cinema=!cinema;cut=0;scene=0;watchWar=-1;choose(Look);return;}
-    if(page==Play&&k==Qt::Key_Escape&&(cinema||watchWar>=0||pickRealm>=0)){watchWar=-1;cinema=false;pickRealm=-1;clean=false;following=false;return;}
+    if (page == Play && k == Qt::Key_F6 && !e->isAutoRepeat()) {
+        cinema = !cinema;
+        cut = 0;
+        scene = 0;
+        watchWar = -1;
+        choose(Look);
+        return;
+    }
+    if (page == Play && k == Qt::Key_Escape && (cinema || watchWar >= 0 || pickRealm >= 0)) {
+        watchWar = -1;
+        cinema = false;
+        pickRealm = -1;
+        clean = false;
+        following = false;
+        return;
+    }
     if (page == Play && k == Qt::Key_F10 && !e->isAutoRepeat()) {
         clean = !clean;
         choose(Look);
