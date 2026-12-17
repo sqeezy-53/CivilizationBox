@@ -77,7 +77,7 @@ void tree(QImage &im, int k, int v = 0) {
             p.box(x + 2, y + 2, 2, 2, 0xff7954);
     }
 }
-void building(QImage &im, int r, int k, int variant = 0) {
+void building(QImage &im, int r, int k, int variant = 0, bool alternate = false) {
     Pixel p(im, 28, 32);
     int roof = array<int, 4>{0xc9583c, 0x218978, 0x415c85, 0x96405b}[r];
     int sun = array<int, 4>{0xff9a5c, 0x8ede7a, 0x7db0c4, 0xef8753}[r];
@@ -94,6 +94,11 @@ void building(QImage &im, int r, int k, int variant = 0) {
     if (variant % 4 == 3) {
         roof = rgb(roof).darker(155).rgb();
         wall = rgb(wall).darker(120).rgb();
+    }
+    if (alternate) {
+        roof = array<int, 4>{0x985938, 0x296858, 0x574b76, 0x773d42}[r];
+        sun = array<int, 4>{0xeeb667, 0xc0e777, 0x9ca6c8, 0xe1935d}[r];
+        wall = blend(rgb(wall), rgb(0xffdfaa), .32).rgb();
     }
     p.setBrush(Color(29, 31, 49, 89));
     p.drawEllipse(1, 25, 27, 7);
@@ -210,7 +215,15 @@ void building(QImage &im, int r, int k, int variant = 0) {
             p.box(door - 1, 23, 1, 5, beam);
             p.box(door + 6, 23, 1, 5, beam);
         }
-        if (design >= 4) {
+        if (alternate) {
+            int x = door + 3;
+            p.poly(ink, {{x - 6, y + 2}, {x, y - 6}, {x + 6, y + 2}});
+            p.poly(plaster, {{x - 4, y + 1}, {x, y - 4}, {x + 4, y + 1}});
+            p.box(x - 1, y - 2, 3, 3, beam);
+            p.dot(x, y - 1, light);
+            for (int j : {-1, 1})
+                p.box(x + j * 4, y + 2, 1, 6, beam);
+        } else if (design >= 4) {
             int x = design & 1 ? 17 : 9;
             p.poly(ink, {{x - 5, y + 1}, {x, y - 6}, {x + 5, y + 1}});
             p.poly(plaster, {{x - 3, y}, {x, y - 4}, {x + 3, y}});
@@ -243,6 +256,17 @@ void building(QImage &im, int r, int k, int variant = 0) {
         for (int x = 0; x < 28; x += 6)
             p.box(x, 23, 2, 7, 0xae7143);
         p.box(0, 25, 27, 2, 0xffcf82);
+        if (k == Farm) {
+            int x = variant % 2 ? 5 : 21;
+            p.box(x, 9, 1, 11, ink);
+            p.box(x - 3, 13, 7, 1, ink);
+            p.box(x - 1, 12, 3, 4, 0x7d4754);
+            p.box(x - 1, 10, 3, 2, wall);
+            p.box(x - 2, 9, 5, 1, 0xe99d37);
+            p.box(x - 1, 8, 3, 1, light);
+            for (int j : {1, 19})
+                p.box(j, 27, 4, 1, 0x794736);
+        }
         return;
     }
     if (k == Well) {
@@ -262,8 +286,27 @@ void building(QImage &im, int r, int k, int variant = 0) {
         p.box(6, 16, 16, 3, side);
         p.box(7, 19, 2, 10, sun);
         p.box(19, 19, 2, 10, sun);
-        p.box(9, 24, 2, 2, light);
-        p.box(16, 26, 2, 2, light);
+        for (int x : {8, 19}) {
+            p.box(x, 17, 1, 1, ink);
+            for (int j = 0; j < 4; j++)
+                p.box(x + (x == 8 ? j : -j), 22 - j, 2, 1, 0xb87b4d);
+        }
+        for (int j = 0; j < 4; j++) {
+            p.box(10 - j, 24 + j * 2, 8 + 2 * j, 1, 0x8e5840);
+            for (int x : {11 - j, 16 + j})
+                p.box(x, 23 + 2 * j, 1, 2, 0xc0b8a4);
+        }
+        p.box(5, 18, 3, 6, ink);
+        p.box(5, 20, 3, 3, 0xff983b);
+        p.box(6, 20, 1, 2, light);
+        p.box(21, 24, 6, 4, ink);
+        p.box(22, 25, 4, 2, 0xaa7249);
+        p.dot(22, 23, light);
+        p.box(23, 22, 2, 2, 0x88afba);
+        for (int x : {22, 25})
+            p.box(x, 28, 2, 2, ink);
+        for (int i = 0; i < 5; i++)
+            p.box(10 + i, 14 - i / 2, 2, 1, 0xf7c75d);
         return;
     }
     if (k == Temple || k == Palace) {
@@ -286,6 +329,13 @@ void building(QImage &im, int r, int k, int variant = 0) {
         p.box(23, 14, 2, 15, side);
         p.box(2, 23, 24, 6, side);
         p.box(3, 25, 22, 2, wall);
+        for (int x : {5, 13, 21})
+            p.box(x, 24, 1, 5, ink);
+        p.box(6, 8, 16, 1, ink);
+        p.box(9, 7, 10, 1, wall);
+        p.box(13, 3, 1, 5, side);
+        p.box(14, 3, 6, 3, sun);
+        p.dot(16, 4, light);
         for (int x = 2; x < 26; x += 4) {
             p.box(x, 9, 4, 9, (x / 4) % 2 ? light : roof);
             p.box(x, 17, 4, 2, (x / 4) % 2 ? wall : side);
@@ -392,6 +442,12 @@ void building(QImage &im, int r, int k, int variant = 0) {
         p.box(13, 9, 1, 3, side);
     }
     if (k == Store) {
+        p.box(9, 15, 9, 5, ink);
+        p.box(10, 16, 7, 3, wall);
+        p.box(11, 17, 5, 1, side);
+        p.box(3, 25, 4, 5, ink);
+        p.box(3, 26, 4, 3, 0x9c5e38);
+        p.box(3, 27, 4, 1, 0xe6b566);
         for (int x : {18, 22}) {
             p.box(x, 25, 5, 5, ink);
             p.box(x + 1, 26, 3, 3, 0xc4773c);
@@ -762,8 +818,60 @@ QImage Art::terrain(const World &w, int layer) {
 }
 const QImage &Art::facade(int race, int kind, int seed, int level) {
     int v = (hash32(seed) % 8) + (level >= 3 ? 16 : level > 1 ? 8 : 0);
+    if (kind == House && (hash32(seed) & 8)) {
+        auto &c = cottages[race][v];
+        if (c.isNull())
+            building(c, race, kind, v, true);
+        return c;
+    }
     auto &result = variants[race][kind][v];
     if (result.isNull())
         building(result, race, kind, kind == Mill && !v ? 1 : v);
     return result;
+}
+
+const QImage &Art::deposit(const Tile &tile, int pos) {
+    // Absolute stock bands also work for deposits created by an event.
+    int ore = tile.ore, band = tile.qty <= 12 ? 0 : tile.qty <= 50 ? 1 : 2, v = hash32(pos) % 3;
+    auto &im = outcrops[ore][band][v];
+    if (!im.isNull())
+        return im;
+    Pixel p(im, 24, 22);
+    p.setBrush(Color(24, 28, 42, 87));
+    p.drawEllipse(1, 15, 22, 6);
+    int vein = ore == Gems   ? 0x5de9dd
+               : ore == Gold ? 0xffbe28
+               : ore == Iron ? 0x85a9cc
+               : ore == Clay ? 0xf28a51
+                             : 0xc2bdb2;
+    int rock = ore == Clay ? 0x975033 : ore == Iron ? 0x484560 : 0x696374;
+    for (int j = 0; j <= band + 1; j++) {
+        int x = array<int, 4>{6 + v, 16 - v, 12, 6 + v * 2}[j], y = array<int, 4>{17, 18, 15, 13}[j];
+        int h = ore == Clay ? 4 + j : 5 + j * 2;
+        p.poly(ink,
+               {{x - 5, y}, {x - 4, y - h + 2}, {x, y - h - 1}, {x + 4, y - h + 1}, {x + 6, y}, {x, y + 2}});
+        p.poly(rock, {{x - 4, y}, {x - 3, y - h + 2}, {x, y - h}, {x + 3, y - h + 2}, {x + 4, y}});
+        p.poly(rgb(rock).lighter(143).rgb(),
+               {{x - 4, y - 1}, {x - 3, y - h + 2}, {x, y - h}, {x + 2, y - h + 2}});
+        if (ore == Gems) {
+            p.poly(0x144e66, {{x - 2, y}, {x - 3, y - h}, {x, y - h - 4}, {x + 3, y - h}, {x + 2, y}});
+            p.box(x - 2, y - h, 3, h - 1, vein);
+            p.box(x + 1, y - h, 1, h - 1, 0x249bba);
+            p.box(x - 1, y - h - 1, 1, h / 2 + 1, 0xdfffff);
+        } else if (ore == Clay) {
+            p.box(x - 3, y - 2, 7, 2, vein);
+            p.box(x - 2, y - 4, 5, 1, 0xffc28a);
+        } else if (ore == Stone) {
+            p.box(x - 2, y - h + 2, 3, 1, vein);
+            p.box(x + 1, y - 2, 3, 1, 0x878492);
+        } else {
+            for (int i = 0; i < 4; i++)
+                p.box(x - 3 + i * 2, y - 2 - i + (i == 2), 2, 2, vein);
+            p.dot(x - 1, y - 3, light);
+            p.dot(x + 2, y - 4, 0xffffff);
+            if (ore == Iron)
+                p.box(x - 2, y - 1, 3, 1, 0xbb6841);
+        }
+    }
+    return im;
 }

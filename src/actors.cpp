@@ -25,6 +25,7 @@ int Game::hoverCitizen() const {
 }
 void Game::actors() {
     double z = zoom;
+    double shade = sin((w.day + clamp(acc, 0., 1.)) * 6.28318530718 / Year);
     struct Item {
         QPointF pt;
         const Person *person;
@@ -175,7 +176,7 @@ void Game::actors() {
             double f = clamp(acc, 0., 1.);
             if (w.dist(b.pos, b.prev) == 1)
                 t = t * f + screen(b.prev) * (1 - f);
-            double stride = (w.day + f) * 3.14159265 + b.id;
+            double stride = motionTime * 8. + b.id;
             bool walking = w.dist(b.pos, b.prev) == 1;
             int pose = walking && sin(stride) > 0;
             if (walking)
@@ -210,6 +211,8 @@ void Game::actors() {
         }
     std::stable_sort(queue.begin(), queue.end(), [](auto &a, auto &b) { return a.pt.y() < b.pt.y(); });
     int highlight = inspect == Citizen ? selected : -1;
+    bool vein = inspect == Cell && selected >= 0 && selected < int(w.map.size()) && w.map[selected].qty;
+    QPointF mineral = vein ? screen(selected) : QPointF();
     for (auto &i : queue) {
         auto b = i.pt;
         double s = i.size;
@@ -218,7 +221,13 @@ void Game::actors() {
             jobTime.start();
         if (!i.person) {
             if (i.category < 0) {
+                bool overlaps = vein && i.category == -3 && abs(b.x() - mineral.x()) < s * .5 + z * .35 &&
+                                b.y() > mineral.y() - .35 * z && b.y() < mineral.y() + s * 1.15;
+                if (overlaps)
+                    g->setOpacity(.18);
                 stamp(*i.sprite, b, s, i.category == -3 ? .83 : .79);
+                if (overlaps)
+                    g->setOpacity(1.);
                 continue;
             }
             // Dim a roof while a followed resident is walking behind it.
@@ -235,6 +244,8 @@ void Game::actors() {
                      active.contains(w.offset(site, 1, 0))))
                     behind = true;
             }
+            if (vein && abs(b.x() - mineral.x()) < s * .5 && b.y() >= mineral.y() && b.y() - mineral.y() < s)
+                behind = true;
             if (behind)
                 g->setOpacity(.42);
             stamp(*i.sprite, b, s, .93);
@@ -260,7 +271,14 @@ void Game::actors() {
                 double f = fmod(clock * .41 + hash32(i.seed) % 100 * .01, 1.);
                 double unit = s / 28;
                 auto p = b + QPointF(unit * (i.chimney - 14), unit * (i.chimneyY - 32 * .93));
-                double width = unit * (1.5 + 2 * f);
+                double width = unit * (1.25 + 2.25 * f);
+                p.rx() += unit * sin(f * 4 + i.seed) * 1.3;
+                if (z > 25) {
+                    double t = fmod(f + .5, 1.);
+                    g->fillRect(QRectF(p.x() + unit * (3 * t - 1), p.y() - z * .74 * t - unit * 2,
+                                       unit * (2 + t), unit * (2 + t)),
+                                Color(211, 211, 202, int(88 * (1 - t))));
+                }
                 g->fillRect(QRectF(p.x() + unit * (4 * f - 1), p.y() - z * .85 * f - width, width, width),
                             Color(255, 244, 218, int(115 * (1 - f))));
             }
@@ -283,18 +301,18 @@ void Game::actors() {
             face = x > 0 ? 1 : x < 0 ? 3 : y > 0 ? 0 : 2;
             facing.insert(a.id, face);
         }
-        double phase = manual ? (clock - controlTime) / .11 : (w.day + clamp(acc, 0., 1.)) * .65;
+        double phase = manual ? (clock - controlTime) / .11 : motionTime * 1.85;
         int pose = moving ? 1 + (int(phase * 8) + a.id) % 8 : 0;
         if (z > 8) {
             g->setPen(Qt::NoPen);
             g->setBrush(Color(31, 28, 45, 75));
-            g->drawEllipse(b, s * .31, s * .105);
+            g->drawEllipse(b + QPointF(s * shade * .12, 0), s * (.28 + abs(shade) * .10), s * .094);
         }
         if (!moving && z > 12) {
             if (a.act == Resting)
-                s *= .86 + .018 * sin((w.day + acc) * 1.5 + a.id);
+                s *= .86 + .018 * sin(motionTime * 2.8 + a.id);
             else if (a.act == Working && a.taskEnd > w.day && a.goal >= 0)
-                b.ry() += s * .047 * sin((w.day + acc) * 3 + a.id);
+                b.ry() += s * .047 * sin(motionTime * 8. + a.id);
         }
         if (z > 9)
             stamp(art.character(a, face, pose), b, s, .91);
@@ -311,7 +329,7 @@ void Game::actors() {
                     g->translate(2 * b.x(), 0);
                     g->scale(-1, 1);
                 }
-                double t = sin((w.day + acc) * 3 + a.id);
+                double t = sin(motionTime * 8. + a.id);
                 if (a.job == Builder || a.job == Miner)
                     t = 1 - 2 * pow((1 - t) * .5, 2);
                 g->setPen(QPen(rgb(0x5d422e), max(1., z * .045)));

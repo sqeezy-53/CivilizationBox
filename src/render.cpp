@@ -125,7 +125,7 @@ void Game::render() {
                 U h = hash32(p);
                 auto pt = screen(p);
                 if (z > 9 && t.road == 2) {
-                    bool along = x > 0 && w.map[p - 1].road;
+                    bool along = (x > 0 && w.map[p - 1].road) || (x + 1 < w.n && w.map[p + 1].road);
                     g->save();
                     g->translate(pt);
                     if (!along)
@@ -135,6 +135,14 @@ void Game::render() {
                                     rgb((h + j) % 2 ? 0xc68851 : 0xdb9f5e));
                     for (int j : {-1, 1})
                         g->fillRect(QRectF(-z * .51, j * z * .39, z * 1.02, z * .07), rgb(0x603e38));
+                    if (z > 16)
+                        for (int side : {-1, 1}) {
+                            g->fillRect(QRectF(-.5 * z, side * z * .39, z, .035 * z), rgb(0xffc880));
+                            g->fillRect(QRectF(-.44 * z, side * z * .39 - .08 * z, .14 * z, .16 * z),
+                                        rgb(0x513638));
+                            g->fillRect(QRectF(-.42 * z, side * z * .39 - .06 * z, .1 * z, .08 * z),
+                                        rgb(0xe9aa61));
+                        }
                     g->restore();
                     continue;
                 }
@@ -169,6 +177,26 @@ void Game::render() {
                                 strip(d + z * .064, Color(155, 113, 60, 106));
                             strip(d, edge);
                         }
+                        // Cut a stepped arc into exposed land corners, keeping inland cells intact.
+                        if (shore && k < 2)
+                            for (int side : {-1, 1}) {
+                                int flank = w.offset(p, 0, side);
+                                if (flank < 0 || !w.map[flank].water())
+                                    continue;
+                                Color sea = Color::fromRgb(terrain.pixel(q % w.n, q / w.n));
+                                for (int l = 0; l < 4; l++) {
+                                    double size = z * array<double, 4>{.31, .18, .10, .045}[l];
+                                    double y =
+                                        pt.y() + side * z * (.5 - l * .075) - (side > 0 ? z * .078 : 0);
+                                    g->fillRect(
+                                        QRectF(pt.x() + (k ? -.5 * z : .5 * z - size), y, size, z * .078),
+                                        Color(255, 244, 198));
+                                    if (l < 3)
+                                        g->fillRect(QRectF(pt.x() + (k ? -.5 * z : .5 * z - size * .68), y,
+                                                           size * .68, z * .078),
+                                                    sea);
+                                }
+                            }
                     }
                 }
                 if (z > 9 && t.road == 1) {
@@ -180,6 +208,19 @@ void Game::render() {
                                            pt.y() + z * (k >= 2 ? (k == 3 ? -.51 : 0) : -.28), z * .56,
                                            z * .56),
                                     Color(255, 222, 162, 94));
+                    }
+                    if (z > 23) {
+                        for (int j : {-1, 1}) {
+                            int right = w.offset(p, j, 0), down = w.offset(p, 0, j);
+                            if (right >= 0 && !w.map[right].road)
+                                g->fillRect(
+                                    QRectF(pt.x() + (j > 0 ? .40 : -.5) * z, pt.y() - .5 * z, z * .1, z),
+                                    Color(116, 76, 45, 68));
+                            if (down >= 0 && !w.map[down].road)
+                                g->fillRect(
+                                    QRectF(pt.x() - .5 * z, pt.y() + (j > 0 ? .40 : -.5) * z, z, z * .1),
+                                    Color(116, 76, 45, 68));
+                        }
                     }
                     for (int i = 0; i < 4; i++) {
                         U seed = hash32(h + i);
@@ -218,12 +259,26 @@ void Game::render() {
                     }
                     continue;
                 }
+                auto mineral = [&] {
+                    if (t.qty && !t.road && z > 8) {
+                        auto point = screen(p);
+                        if (t.tree())
+                            point += QPointF(z * .3, z * .31);
+                        stampImage(art.deposit(t, p), point, z * (t.tree() ? .62 : 1.04), .68);
+                    }
+                };
                 if (t.g == Peak) {
                     if (h % 5 == 0 || z >= 14) {
                         pt += QPointF((int(h % 19) - 9) * .035 * z, (int(h / 20 % 15) - 7) * .043 * z);
                         stampImage(art.summit[h % 3], pt, z * (1.22 + (h % 13) * .096));
                     }
+                    mineral();
                     continue;
+                }
+                if (t.qty && !t.road && z > 8) {
+                    mineral();
+                    if (!t.tree() || z >= 10)
+                        continue;
                 }
                 if (t.g == Lava || ((t.g >= Fairy) && h % 7 == 0)) {
                     g->fillRect(QRectF(pt.x(), pt.y(), z * .28, z * .28),
@@ -238,14 +293,6 @@ void Game::render() {
                         scale *= .64;
 
                     stampImage(art.plants[t.plant], pt, z * (scale * .81 + h % 31 * .017), .83);
-                } else if (t.qty && z > 8) {
-                    if (t.ore == Gems)
-                        stampImage(art.gem, pt, z * .66);
-                    else {
-                        g->fillRect(QRectF(pt.x() - .27 * z, pt.y(), z * .52, z * .28), rgb(0x565466));
-                        g->fillRect(QRectF(pt.x() - .17 * z, pt.y() - .12 * z, z * .34, z * .23),
-                                    rgb(t.ore == Gold ? 0xffcd61 : 0xc2b0a1));
-                    }
                 } else if (z > 11 && z <= 18 && h % 3 == 0 && !t.road) {
                     g->fillRect(QRectF(pt.x() - z * .25, pt.y(), z * .23, z * .1), Color(255, 246, 173, 70));
                     g->fillRect(QRectF(pt.x() + z * .2, pt.y() - z * .19, z * .12, z * .1),
@@ -321,8 +368,14 @@ void Game::render() {
                         }
                 g->restore();
             }
-            if (w.season() == 3)
-                g->fillRect(mapRect, Color(180, 220, 255, 27));
+            const array<Color, 4> tints{Color(145, 232, 132, 7), Color(255, 215, 95, 11),
+                                        Color(243, 137, 53, 24), Color(180, 220, 255, 27)};
+            int season = w.season();
+            double change = w.rules[Seasons] ? clamp((w.day % 12 + acc - 9.) / 3., 0., 1.) : 0.;
+            auto from = tints[season], to = tints[(season + 1) % 4];
+            Color tint = blend(from, to, change);
+            tint.setAlpha(qRound(std::lerp(from.alpha(), to.alpha(), change)));
+            g->fillRect(mapRect, tint);
         }
         if (opt.fx && w.weather) {
             if (w.weather == 4 || w.weather == 2) {

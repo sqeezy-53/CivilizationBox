@@ -27,8 +27,12 @@ void Game::follow() {
     }
 }
 void Game::speed(int i) {
-    if (i)
+    if (i < 0 || i >= int(speeds.size()))
+        return;
+    if (i) {
         lastRate = i;
+        prefs.setValue("worldRate", i);
+    }
     rate = i;
     lesson(3);
 }
@@ -141,7 +145,8 @@ void Game::start(World &&world) {
     controlPrev = -1;
     stamp.clear();
     toast.clear();
-    rate = lastRate = 2;
+    rate = lastRate;
+    motionTime = 0;
     lastSave = clock;
     cx = cy = w.n * .5;
     zoom = target = max(.25, min(sw * .92, sh * 1.1) / w.n);
@@ -223,6 +228,9 @@ void Game::inspectAt(int p) {
         }
     }
     if (inspect == Citizen)
+        return;
+    // A neighbouring building's click radius must not swallow a visible vein.
+    if (p >= 0 && p < int(w.map.size()) && w.map[p].qty && !w.map[p].road && !w.map[p].water())
         return;
     for (int i = 0; i < int(w.towns.size()); i++) {
         auto &t = w.towns[i];
@@ -804,7 +812,7 @@ void Game::keyPressEvent(QKeyEvent *e) {
             compact = !compact;
         if (k == Qt::Key_Q)
             choose(Look);
-        if (k >= Qt::Key_0 && k <= Qt::Key_7)
+        if (k >= Qt::Key_0 && k <= Qt::Key_8)
             speed(k - Qt::Key_0);
     }
     if (k == opt.keys[4])

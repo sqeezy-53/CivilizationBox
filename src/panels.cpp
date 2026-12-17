@@ -953,14 +953,19 @@ void Game::inspector() {
     }
     if (inspect == Cell) {
         auto &t = w.map[selected];
-        head2(biome(t.g), t.plant ? &art.plants[t.plant] : nullptr);
+        head2(t.qty ? resource(t.ore) : biome(t.g), t.qty     ? &art.deposit(t, selected)
+                                                    : t.plant ? &art.plants[t.plant]
+                                                              : nullptr);
+        if (t.qty) {
+            row(tr2("Осталось", "Remaining"), num(t.qty), gold());
+            row(tr2("Местность", "Terrain"), biome(t.g));
+        }
         row("X  /  Y", num(selected % w.n) + "  /  " + num(selected / w.n));
         row(tr2("Высота", "Elevation"), num(t.h));
         row(mapName(4), num(w.temp(selected) - 35) + " °C");
         row(mapName(5), num(t.m) + "%");
         row(mapName(6), num(t.f) + "%");
-        if (t.qty)
-            row(resource(t.ore), num(t.qty));
+
         if (t.plant)
             row(tr2("Растение", "Plant"),
                 word("|Трава|Куст|Дерево|Ель|Пальма|Яблоня|Гриб|Цветы|Луноцвет",

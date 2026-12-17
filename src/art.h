@@ -18,6 +18,8 @@ struct Art {
     QImage summit[3], meadow[32], ripples[16], canopy[4][4], halo, plants[10], folk[4][2], animals[11][2],
         left[11][2], house[4][Buildings], peak, ship, logo, sky, gem;
     QHash<int, QImage> frames;
+    QImage outcrops[Resources][3][3], cottages[4][24];
+    const QImage &deposit(const Tile &tile, int pos);
     QImage variants[4][Buildings][24];
     const QImage &facade(int race, int kind, int seed, int level);
     const QImage &character(const Person &citizen, int facing, int pose);

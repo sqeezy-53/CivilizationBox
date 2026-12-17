@@ -73,9 +73,14 @@ int diagnostics(Game &a, QString dir) {
     for (int i = 0; i < 3; i++)
         click(a.sw / 2, a.sh / 2);
     check(a.w.people.size() == 15 && a.rate == 0, "place while paused");
+    World reference = a.w;
+    for (int tick = 0; tick < Year; tick++)
+        reference.tick();
     QTest::keyClick(&a, Qt::Key_Space);
-    for (int i = 0; i < 121; i++)
+    for (int i = 0; i < 600; i++)
         a.step(.1);
+    check(a.w.day == Year, "one year in 60 seconds at 1x");
+    check(a.w.pack() == reference.pack(), "calendar, residents and stocks match 48 direct ticks");
     check(!a.w.towns.empty() && !a.w.towns[0].houses.empty() && a.w.towns[0].state,
           "run time, build, govern");
     QTest::keyClick(&a, Qt::Key_S, Qt::ControlModifier);
@@ -691,6 +696,38 @@ int diagnostics(Game &a, QString dir) {
                   "new construction after meteor");
         }
     }
+    QTest::keyClick(&a, Qt::Key_8);
+    check(a.rate == 8 && a.prefs.value("worldRate").toInt() == 8, "quarter speed shortcut and preference");
+    a.prefs.sync();
+    {
+        Game reopened(true);
+        check(reopened.rate == 8 && reopened.lastRate == 8, "restore speed in a new game window");
+    }
+    World probe;
+    probe.generate(conf);
+    a.start(std::move(probe));
+    check(a.rate == 8, "keep selected speed across worlds");
+    const int baseDay = a.w.day;
+    for (int j = 0; j < 50; j++)
+        a.step(.05);
+    const double motion = a.motionTime;
+    a.speed(0);
+    for (int j = 0; j < 100; j++)
+        a.step(.05);
+    check(a.w.day == baseDay && abs(a.acc - .5) < 1e-6 && a.motionTime == motion,
+          "pause preserves partial tick");
+    QTest::keyClick(&a, Qt::Key_Space);
+    for (int j = 0; j < 50; j++)
+        a.step(.05);
+    check(a.rate == 8 && a.w.day == baseDay + 1, "resume quarter speed");
+    for (int i : {1, 2, 3, 4, 5, 6, 7}) {
+        a.speed(i);
+        int start = a.w.day;
+        for (int j = 0; j < 50; j++)
+            a.step(.05);
+        check(a.w.day - start == int(2 * speeds[i]), "2.5 seconds at selected speed");
+    }
+    a.speed(2);
     World grove;
     Config plain;
     plain.size = 128;
@@ -713,6 +750,26 @@ int diagnostics(Game &a, QString dir) {
     }
     a.w.map[oak].plant = 0;
     check(still != crown(), "tree visible inside sampled region");
+    a.focus(oak, 56);
+    a.zoom = a.target;
+    int col = -4;
+    for (int ore : {Stone, Clay, Iron, Gold, Gems}) {
+        auto &tile = a.w.map[oak + col];
+        tile = {Plain, 60, 55, 50, 80};
+        tile.ore = ore;
+        tile.qty = 100;
+        Tile sparse = tile;
+        sparse.qty = 6;
+        check(a.art.deposit(tile, oak + col) != a.art.deposit(sparse, oak + col),
+              "low and rich ore sprites differ");
+        a.w.map[oak + col + 2 * a.w.n] = sparse;
+        col += 2;
+    }
+    a.refresh();
+    a.choose(Look);
+    click(a.sw * .5, a.sh * .5);
+    check(a.inspect == Cell && a.selected == oak && a.w.map[oak].ore == Iron, "select iron deposit");
+    shot("minerals");
     World daily;
     daily.scenario(4);
     while (daily.day < Year * 8 + 30)
@@ -749,7 +806,7 @@ int diagnostics(Game &a, QString dir) {
     bool realTime = QGuiApplication::platformName() == "wayland";
     QElapsedTimer animation;
     animation.start();
-    for (int frame = 1; frame <= Year * 5; frame++) {
+    for (int frame = 1; frame <= Year * 25; frame++) {
         a.step(.05);
         if (realTime) {
             paint();
@@ -757,7 +814,7 @@ int diagnostics(Game &a, QString dir) {
             if (wait > 0)
                 QTest::qWait(wait);
         }
-        if (frame % 5)
+        if (frame % 25)
             continue;
         int hour = a.w.day % Year, indoors = 0, workers = 0, going = 0, housed = 0;
         for (int id : sample)

@@ -14,6 +14,9 @@ Game::Game(bool test)
              "/worlds";
     QDir().mkpath(folder);
     preferences(false);
+    int stored = prefs.value("worldRate", 2).toInt();
+    if (stored > 0 && stored < int(speeds.size()))
+        rate = lastRate = stored;
     resize(prefs.value("resolution", QSize(1280, 720)).toSize());
     if (opt.border)
         setWindowFlag(Qt::FramelessWindowHint);
@@ -210,7 +213,10 @@ void Game::step(double dt) {
             following = false;
     }
     std::erase_if(particles, [this](auto &b) { return clock - b.t > .57; });
-    acc += dt * speeds[rate] * 4;
+    // Only the world clock drives ticks. The presentation clock freezes on pause.
+    if (rate)
+        motionTime += dt;
+    acc += dt * speeds[rate] * ticksPerSecond;
     QElapsedTimer tm;
     tm.start();
     int count = 0;
@@ -231,7 +237,7 @@ void Game::step(double dt) {
             if (it != w.log.rend() && it->day == w.day) {
                 toastMsg(eventText(*it));
                 treatyNotice = toastUntil;
-            } else if (int(w.log.size()) > last && rate <= 4 && w.log.back().kind != Climate)
+            } else if (int(w.log.size()) > last && speeds[rate] <= 5 && w.log.back().kind != Climate)
                 toastMsg(eventText(w.log.back()));
         }
         if (int(w.log.size()) > last && w.log.back().kind == Monument)

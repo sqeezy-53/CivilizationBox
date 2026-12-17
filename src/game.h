@@ -92,8 +92,8 @@ struct Game : QWidget {
     QImage borders, terrain, groundDetail, thumb, scenarioPic[13];
     QSettings prefs;
     QString folder, toast, query, search, slotName;
-    double hoverStart = 0, toastUntil = 0, clock = 0, acc = 0, zoom = 8, target = 8, cx = 0, cy = 0, ui = 1,
-           sw = 0, sh = 0, anchorX = 0, anchorY = 0, lastSave = 0, nextMove = 0;
+    double hoverStart = 0, toastUntil = 0, clock = 0, motionTime = 0, acc = 0, zoom = 8, target = 8, cx = 0,
+           cy = 0, ui = 1, sw = 0, sh = 0, anchorX = 0, anchorY = 0, lastSave = 0, nextMove = 0;
     int realmA = 0, realmB = 1, desk = 0, seenRevision = -1, skipStart = 0, skipEnd = 0, period = 0;
     bool clean = false;
     vector<int> lands;
@@ -265,7 +265,10 @@ struct Game : QWidget {
     void focusOutEvent(QFocusEvent *) override;
     void closeEvent(QCloseEvent *) override;
 };
-constexpr array<double, 8> speeds{0, .5, 1, 2, 5, 10, 25, 50};
+// Existing numeric shortcuts keep their indices. Slot 8 is the new quarter speed.
+constexpr array<double, 9> speeds{0, .5, 1, 2, 5, 10, 25, 50, .25};
+constexpr double yearSeconds = 60.;
+constexpr double ticksPerSecond = Year / yearSeconds;
 inline Color gold() {
     return rgb(0xffcf83);
 }

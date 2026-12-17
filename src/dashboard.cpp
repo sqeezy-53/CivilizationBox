@@ -116,11 +116,17 @@ void Game::dashboard() {
     icon(brand.adjusted(6, 5, -6, -5), art.logo);
     area(brand, [this] { setPage(Menu); }, tr2("Меню  ·  Esc", "Menu  ·  Esc"));
     text({left + 67, 17, 179, 26},
-         tr2("Год ", "Year ") + num(w.day / Year + 1) + "   ·   " + season() + "  " + num(w.day % 12 + 1), 17,
-         gold(), Qt::AlignLeft | Qt::AlignVCenter, true);
+         tr2("Год ", "Year ") + num(w.day / Year + 1) + "   ·   " + season() + " " + num(w.day % 12 + 1) +
+             "/12",
+         15, gold(), Qt::AlignLeft | Qt::AlignVCenter, true);
     emblem({left + 67, 46, 16, 16}, w.weather == 1 || w.weather == 4 || w.weather == 2 ? 11 : 10);
-    text({left + 89, 40, 145, 27}, climate() + "   ·   " + QString::number(w.cfg.seed), 13, muted(),
-         Qt::AlignLeft | Qt::AlignVCenter);
+    text({left + 89, 40, 145, 27},
+         climate() + " · " + (rate ? QString::number(speeds[rate]) + "×" : tr2("Пауза", "Paused")), 13,
+         muted(), Qt::AlignLeft | Qt::AlignVCenter);
+    area(
+        {left + 62, 17, 168, 50}, [] {},
+        tr2("День ", "Day ") + num(w.day % Year + 1) + "/48  ·  " + tr2("Зерно ", "Seed ") +
+            QString::number(w.cfg.seed));
     QRectF pop(left + 236, 20, 98, 47);
     box(pop, rgb(0x203046), 7, pop.contains(mouse) ? gold() : rgb(0x324358));
     icon({pop.x() + 6, pop.y() + 7, 25, 32}, art.folk[0][0]);
@@ -130,10 +136,12 @@ void Game::dashboard() {
         cities += t.count > 0;
     text(pop.adjusted(29, 22, -2, -1), tr2("Городов ", "Towns ") + num(cities), 11, muted());
     area(pop, [this] { setPage(Stats); }, metric(0));
-    double tx = sw * .5 - 195;
-    block({tx, 13, 390, 62});
-    for (int i = 0; i < 8; i++) {
-        QRectF r(tx + 7 + i * 47, 22, 44, 41);
+    double span = min(462., sw - 771.), tx = (sw - span) / 2 - 21;
+    block({tx, 13, span, 62});
+    double slot = (span - 14) / 9;
+    int index = 0;
+    for (int i : {0, 8, 1, 2, 3, 4, 5, 6, 7}) {
+        QRectF r(tx + 7 + index++ * slot, 22, slot - 2, 41);
         bool on = rate == i;
         if (on || r.contains(mouse))
             box(r, on ? (i ? rgb(0x23584f) : rgb(0x6a4832)) : rgb(0x2a405a), 7,
@@ -142,13 +150,17 @@ void Game::dashboard() {
             for (int k : {-1, 1})
                 g->fillRect(QRectF(r.center().x() + k * 5 - 2, r.center().y() - 8, 4, 16), gold());
         } else
-            text(r, QString::number(speeds[i]) + "×", 15, on ? mint() : rgb(0xedefed), Qt::AlignCenter, true);
+            text(r, QString::number(speeds[i]) + "×", i == 8 ? 13 : 15, on ? mint() : rgb(0xedefed),
+                 Qt::AlignCenter, true);
         area(
             r, [this, i] { speed(i); },
-            i ? tr2("Скорость симуляции", "Simulation speed") : tr2("Пауза  ·  Пробел", "Pause  ·  Space"));
+            i ? QString::number(speeds[i]) + "× · " + tr2("Год за ", "Year in ") +
+                    QString::number(yearSeconds / speeds[i], 'g', 4) + tr2(" с · Клавиша ", " s · Key ") +
+                    num(i)
+              : tr2("Пауза · Пробел для паузы и продолжения", "Pause · Space to pause or resume"));
     }
     for (int j = 0; j < 48; j++)
-        g->fillRect(QRectF(tx + 9 + 7.78 * j, 68, 6.6, 2.4),
+        g->fillRect(QRectF(tx + 9 + (span - 16) / 48 * j, 68, (span - 16) / 48 - 1, 2.4),
                     j <= w.day % Year ? array<Color, 4>{mint(), gold(), rgb(0xff8966), rgb(0x9bdcff)}[j / 12]
                                       : rgb(0x354459));
     double right = sw - 399;
