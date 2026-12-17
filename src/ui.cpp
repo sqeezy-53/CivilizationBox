@@ -312,7 +312,7 @@ void Game::tools() {
                                           {50, 51, 52, 53, 60, 61, 62, 63, 64, 67, 68},
                                           {},
                                           {},
-                                          {Meteor, Caldera, Deluge, Drought, Blizzard}};
+                                          {Pop, Meteor, Caldera, Quake, Deluge, Drought, Whiteout, Cleanse}};
     double x = sw / 2 - 426, y = sh - 152;
     block({x, y, 852, 138});
     x += 9;
@@ -363,7 +363,40 @@ void Game::tools() {
                       : rgb(0x1d2d42),
             7, i == tool ? mint() : Color(68, 110, 121, 90));
         QRectF ic(r.center().x() - 15, y + 44, 30, 30);
-        if (i >= Meteor && i <= Island) {
+        if (i >= Pop && i <= Cleanse) {
+            g->save();
+            g->translate(ic.topLeft());
+            g->scale(2, 2);
+            auto pix = [&](int x, int y, int dx, int dy, int c) { g->fillRect(x, y, dx, dy, rgb(c)); };
+            if (i == Pop) {
+                pix(3, 5, 10, 7, 0x9567e6);
+                pix(5, 3, 6, 11, 0xcb7dff);
+                pix(7, 5, 2, 7, 0xffe482);
+                pix(5, 8, 6, 1, 0xffe482);
+                pix(11, 1, 2, 2, 0xffffbf);
+            }
+            if (i == Quake) {
+                for (int y = 1; y < 14; y++) {
+                    int x = 6 + (y * 3 / 4) % 4;
+                    pix(1, y, x - 2, 1, 0xe8a457);
+                    pix(x + 2, y, 13 - x, 1, 0xad6e48);
+                }
+            }
+            if (i == Whiteout)
+                for (int k = 0; k < 6; k++) {
+                    g->translate(7, 7);
+                    g->rotate(60);
+                    g->translate(-7, -7);
+                    pix(7, 0, 1, 7, 0xd1ffff);
+                    pix(5, 2, 5, 1, 0x70deff);
+                }
+            if (i == Cleanse) {
+                pix(6, 1, 3, 13, 0x8deea1);
+                pix(1, 6, 13, 3, 0x8deea1);
+                pix(6, 6, 3, 3, 0xffffff);
+            }
+            g->restore();
+        } else if (i >= Meteor && i <= Island) {
             g->save();
             g->translate(ic.topLeft());
             g->scale(2, 2);
@@ -467,6 +500,12 @@ void Game::tools() {
                 "Leaves rocks and gems|Opens a lava vent|Floods the centre|Dries the soil|Restores soil and "
                 "flowers|Creates a crystal grove|Raises a sandy island",
                 i - Meteor);
+        if (i >= Pop && i <= Cleanse)
+            tip = word("Звёздная волна оставляет цветную поляну|Раскол земли временно меняет дороги и "
+                       "рельеф|Снег временно охлаждает землю|Убирает бедствия и возвращает равнину",
+                       "Star wave leaves a colourful meadow|Fissures disrupt roads and hills|Snow chills the "
+                       "ground|End effects and restore plains",
+                       i - Pop);
         if (i == Supplies)
             tip = tr2("Добавить по 90 единиц на склад", "Add 90 of each resource to storage");
         if (i == Upgrade)

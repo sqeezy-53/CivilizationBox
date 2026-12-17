@@ -286,6 +286,8 @@ void Game::settings() {
     toggle(x + 209, y + 364, 201, tr2("Вода", "Water"), opt.water);
     toggle(x, y + 410, 201, tr2("Частицы", "Particles"), opt.fx);
     toggle(x + 209, y + 410, 201, tr2("Имена", "Names"), opt.names);
+    toggle(x, y + 456, 201, tr2("Дрожание", "Camera shake"), opt.shake);
+    toggle(x + 209, y + 456, 201, tr2("Занятия", "Activities"), opt.activities);
     x += 464;
     for (int i = 0; i < 5; i++)
         slider(x, y + i * 45, 406,

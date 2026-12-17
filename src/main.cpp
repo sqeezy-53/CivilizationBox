@@ -42,6 +42,8 @@ void Game::preferences(bool save) {
     };
 #define OPT(x) get(#x, opt.x)
     OPT(en);
+    OPT(shake);
+    OPT(activities);
     OPT(names);
     OPT(tips);
     OPT(autosave);
@@ -61,7 +63,7 @@ void Game::preferences(bool save) {
     for (int i = 0; i < 7; i++)
         get("key" + num(i), opt.keys[i]);
     opt.fps = clamp(opt.fps, 20, 240);
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i <= Cleanse; i++) {
         bool v = starred.contains(i);
         get("star" + num(i), v);
         if (v)
@@ -216,6 +218,9 @@ void Game::step(double dt) {
     while (rate && acc + 1e-10 >= 1 && count++ < 32) {
         int last = w.log.size();
         w.tick();
+        for (auto &h : w.hazards)
+            if (h.age == h.onset())
+                sound(h.kind);
         dirty = true;
         acc = max(0., acc - 1);
         if (w.day % 12 == 0)

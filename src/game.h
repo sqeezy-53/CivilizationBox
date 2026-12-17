@@ -58,15 +58,9 @@ enum Tool {
     Pick,
     Biome = 60,
     AnimalTool = 80,
-    Meteor = 91,
-    Caldera,
-    Deluge,
-    Drought,
-    WildBloom,
-    Prism,
-    Island
 };
 struct SettingsData {
+    bool shake = false, activities = false;
     bool en = false, names = true, tips = true, autosave = true, lights = true, water = true, fx = true,
          border = false, notify = true;
     int fps = 60, scale = 100, sens = 100, speed = 100, detail = 100;
@@ -105,6 +99,7 @@ struct Game : QWidget {
     vector<int> lands;
     void diplomacy();
     void banners();
+    void phenomena();
     void observe(int i);
     void story();
     void camera(double dt);

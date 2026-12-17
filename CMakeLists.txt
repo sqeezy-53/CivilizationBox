@@ -26,3 +26,6 @@ add_test(NAME rc3_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/repor
 add_test(NAME rc4_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc4-early-fixture.cbox")
 add_test(NAME qwen_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/qwen-fixture.cbox")
 add_test(NAME rc1_synthetic COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc1-synthetic.cbox")
+target_sources(world PRIVATE src/hazards.cpp)
+target_sources(civilization-box PRIVATE src/phenomena.cpp)
+add_test(NAME living_world_migration COMMAND chronicle "${CMAKE_CURRENT_SOURCE_DIR}/reports/rc4-005.cbox")

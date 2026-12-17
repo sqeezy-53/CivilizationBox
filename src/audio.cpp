@@ -51,6 +51,11 @@ void Audio::stream(const std::array<int, 5> &v, int weather, bool water) {
                                        left / 48000.) *
                                    left / (tone == 1 ? 3240 : 9600)
                              : 0;
+        if (left > 0 && tone >= 91) {
+            double envelope = left / 9600.;
+            fx = envelope * (.36 * sin(6.283185 * (88 + (tone - 91) * 27 + 130 * envelope) * left / 48000.) +
+                             .52 * noise + .04 * white);
+        }
         if (left > 0)
             left--;
         auto value = qint16((v[1] * music + v[2] * env + v[tone == 1 ? 4 : 3] * fx) * v[0] * 2.2);

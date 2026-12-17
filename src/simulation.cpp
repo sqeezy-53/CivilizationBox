@@ -525,6 +525,7 @@ void World::disaster(int p, bool lava) {
 }
 void World::tick() {
     day++;
+    advanceHazards();
     if (day % 12 == 1 && rules[Weather]) {
         weather = rnd(10) < 5 ? 0 : season() == 3 ? 2 : 1 + rnd(5);
         if (weather)

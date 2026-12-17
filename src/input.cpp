@@ -349,6 +349,16 @@ void Game::apply(int p) {
         }
         return;
     }
+    if (timed(tool)) {
+        if (w.trigger(tool, p, max(1, radius))) {
+            toastMsg(toolName(tool) + (rate ? QString() : tr2(" · Пробел для запуска", " · Space to start")));
+            sound(3);
+        } else
+            toastMsg(tr2("Слишком много событий", "Too many events"));
+        return;
+    }
+    if (tool == Cleanse)
+        w.clearHazards(p, radius);
     if (tool == Rain || tool == Blizzard || tool == Cloud || tool == Aura) {
         w.weather = tool == Rain ? 1 : tool == Blizzard ? 2 : tool == Cloud ? 4 : 5;
         w.event(Climate, -1, w.weather, p);
@@ -429,6 +439,14 @@ void Game::apply(int p) {
                 continue;
             auto &u = w.map[j];
             remember(j);
+            if (tool == Cleanse) {
+                if (!u.road) {
+                    terrainTile(u, Plain);
+                    u.plant = 1;
+                    u.qty = 0;
+                }
+                continue;
+            }
             if (tool == Paste)
                 u = stamp[(y + r) * (2 * r + 1) + x + r];
             if (tool >= Meteor && tool <= Island) {
@@ -436,15 +454,6 @@ void Game::apply(int p) {
                 bool core = d <= r * r / 3;
                 if (tool == Island && u.water())
                     terrainTile(u, core ? Plain : Sand);
-                if (tool == Caldera)
-                    terrainTile(u, core ? Lava : Hill);
-                if (tool == Deluge)
-                    terrainTile(u, core ? Lake : Swamp);
-                if (tool == Meteor) {
-                    terrainTile(u, core ? Crystal : Hill);
-                    u.ore = core ? Gems : Stone;
-                    u.qty = core ? 9 : 24;
-                }
                 if (tool == Prism && u.land() && !u.road) {
                     terrainTile(u, Crystal);
                     u.plant = 9;
@@ -454,12 +463,6 @@ void Game::apply(int p) {
                     u.m = 88;
                     u.plant = 8;
                     u.age = 42;
-                }
-                if (tool == Drought && u.land()) {
-                    u.m = 0;
-                    u.f /= 3;
-                    u.plant = 0;
-                    u.t = 90;
                 }
                 continue;
             }

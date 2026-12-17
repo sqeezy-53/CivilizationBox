@@ -4,6 +4,7 @@ namespace {
 struct Archive {
     QByteArray buf;
     qsizetype pos = 0;
+    bool expanded = true;
     bool modern = true, living = true, housing = true;
     bool read = false, ok = true, legacy = false;
     void bytes(void *p, qsizetype n) {
@@ -139,6 +140,11 @@ struct Archive {
                     memcpy(static_cast<void *>(&w.wars[i]), old[i].data(), 36);
             }
             list(w.crowns, 16384);
+            if (expanded) {
+                list(w.hazards, 24);
+                list(w.temporary, 120000);
+                list(w.vents, 512);
+            }
         }
     }
 };
@@ -161,6 +167,19 @@ bool World::valid() const {
         if (!town(p.a) || !town(p.b) || p.a >= p.b || p.score < -100 || p.score > 100 || p.allied < 0 ||
             p.allied > 1 || p.until < 0 || p.until > day + 500)
             return false;
+    for (auto &h : hazards)
+        if (!timed(h.kind) || !coord(h.pos) || h.r < 1 || h.r > 32 || h.age < 0 || h.age >= h.life())
+            return false;
+    for (int p : vents)
+        if (!coord(p))
+            return false;
+    for (auto &r : temporary) {
+        if (!coord(r.pos) || r.until < day || r.until > day + 80 || !timed(r.kind))
+            return false;
+        for (auto t : {r.before, r.after})
+            if (t.g >= Grounds || t.plant > 9 || t.ore >= Resources || t.road > 3)
+                return false;
+    }
     QSet<int> serving;
     for (int key : accords)
         if (key < 0 || !town(key / 512) || !town(key % 512) || key / 512 >= key % 512)
@@ -278,12 +297,12 @@ QByteArray World::pack() const {
     if (!a.ok)
         return {};
     auto data = qCompress(a.buf, 2);
-    return "CBOX005" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
+    return "CBOX006" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
 }
 bool World::unpack(const QByteArray &b) {
     if (b.size() < 44 || b.size() > 96000000 ||
         (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") &&
-         !b.startsWith("CBOX004") && !b.startsWith("CBOX005")) ||
+         !b.startsWith("CBOX004") && !b.startsWith("CBOX005") && !b.startsWith("CBOX006")) ||
         qFromBigEndian<U>(b.constData() + 39) > 96000000)
         return false;
     auto data = b.mid(39);
@@ -291,7 +310,8 @@ bool World::unpack(const QByteArray &b) {
         return false;
     Archive a;
     a.read = true;
-    a.housing = b.startsWith("CBOX005");
+    a.expanded = b.startsWith("CBOX006");
+    a.housing = a.expanded || b.startsWith("CBOX005");
     a.living = a.housing || b.startsWith("CBOX004");
     a.modern = a.living || b.startsWith("CBOX003");
     a.legacy = b.startsWith("CBOX001");

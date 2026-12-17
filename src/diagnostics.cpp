@@ -438,13 +438,41 @@ int diagnostics(Game &a, QString dir) {
     a.tab = 9;
     int site = a.w.at(64, 64);
     auto power = [&](int i) {
+        if (timed(i)) {
+            a.w.clearHazards(site, 4);
+            a.pulse = -1;
+        }
         a.choose(i);
         a.apply(site);
+        if (timed(i)) {
+            check(!a.w.hazards.empty() && a.w.hazards.back().kind == i, "event scheduled");
+            shot("start-" + a.num(i));
+            World savedEvent;
+            check(savedEvent.unpack(a.w.pack()) && savedEvent.hazards.back().kind == i,
+                  "recover active event");
+            for (int t = 0; t < 7; t++)
+                a.w.tick();
+            a.refresh();
+            shot("active-" + a.num(i));
+        }
+
         a.finishStroke();
         a.refresh();
     };
+    power(Pop);
+    check(a.w.map[site].g == Fairy, "star meadow");
+    power(Quake);
+    check(a.w.map[site].g == Hill, "quake ridge");
+    power(Whiteout);
+    check(a.w.map[site].g == Snow, "blizzard cold");
+    power(Cleanse);
+    check(a.w.map[site].g == Plain && a.w.hazards.empty(), "restore event");
     power(Deluge);
     check(a.w.map[site].water(), "flood centre");
+    for (int t = 0; t < 30; t++)
+        a.w.tick();
+    check(!a.w.map[site].water(), "water recedes");
+    power(Deluge);
     power(Island);
     check(a.w.map[site].land(), "island emerges");
     power(Caldera);

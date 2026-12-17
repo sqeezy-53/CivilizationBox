@@ -251,7 +251,29 @@ struct Campaign {
 struct Reign {
     int city, id, family, start, end = -1;
 };
+enum Power { Meteor = 91, Caldera, Deluge, Drought, WildBloom, Prism, Island, Pop, Quake, Whiteout, Cleanse };
+inline bool timed(int k) {
+    return (k >= Meteor && k <= Drought) || (k >= Pop && k <= Whiteout);
+}
+struct Hazard {
+    int kind, pos, r, age = 0;
+    int onset() const { return kind == Meteor ? 5 : kind == Pop ? 3 : 2; }
+    int life() const {
+        return kind == Drought ? 64 : kind == Caldera ? 44 : kind == Deluge ? 32 : kind == Whiteout ? 28 : 14;
+    }
+};
+struct Recede {
+    int pos, until, kind;
+    Tile before, after;
+};
 struct World {
+    vector<Hazard> hazards;
+    vector<Recede> temporary;
+    vector<int> vents;
+    void advanceHazards();
+    void clearHazards(int p, int radius);
+    bool trigger(int kind, int p, int r);
+
     array<bool, Laws> laws{true, true, true, true, false};
     vector<Pact> deals;
     vector<Campaign> wars;

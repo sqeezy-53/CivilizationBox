@@ -53,6 +53,13 @@ void Game::render() {
     lastDay = w.day;
     double z = zoom, ox = sw / 2 - cx * z, oy = sh / 2 - cy * z;
     QRectF mapRect(ox, oy, w.n * z, w.n * z);
+    g->save();
+    if (opt.shake)
+        for (auto &h : w.hazards)
+            if (h.kind == Quake && h.age >= 2 && h.age < 9) {
+                g->translate(round(sin(clock * 64) * 3), round(cos(clock * 41) * 2));
+                break;
+            }
     g->drawImage(mapRect, terrain);
     int x0 = max(0, int(-ox / z) - 3), y0 = max(0, int(-oy / z) - 4), x1 = min(w.n, int((sw - ox) / z) + 4),
         y1 = min(w.n, int((sh - oy) / z) + 5);
@@ -284,18 +291,20 @@ void Game::render() {
                  political && t.state ? 16 : 13, flag(w.color(t.realm)), Qt::AlignCenter, true);
         }
     }
+    phenomena();
     banners();
+    g->restore();
     if (page == Play && !covered(mouse) && !w.controlled && tool != Look) {
         int p = under(mouse);
         if (p >= 0) {
             auto pt = screen(p);
             double d = (tool == Look || (tool >= 80 && tool < Meteor) || tool == Pick || tool == Fill
                             ? 1
-                            : radius * 2 + 1) *
+                            : (timed(tool) ? max(1, radius) : radius) * 2 + 1) *
                        z;
             g->setPen(QPen(QColor(246, 255, 220, 216), 1.6));
             g->setBrush(Color(237, 236, 136, 35));
-            if (!shape && d > z)
+            if ((!shape || timed(tool)) && d > z)
                 g->drawEllipse(pt, d / 2, d / 2);
             else
                 g->drawRect(QRectF(pt.x() - d / 2, pt.y() - d / 2, d, d));
