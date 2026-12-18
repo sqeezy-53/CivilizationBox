@@ -5,7 +5,10 @@ QPointF Game::residentPoint(const Person &a) const {
     bool manual = a.id == w.controlled && controlPrev >= 0 && clock - controlTime < .11;
     int p = manual ? controlPrev : a.id == w.controlled ? a.pos : a.prev;
     double f = manual ? clamp((clock - controlTime) / .11, 0., 1.) : clamp(acc, 0., 1.);
-    bool moving = w.dist(p, a.pos) == 1 || (w.dist(p, a.pos) == 2 && w.pavedAt(p) && w.pavedAt(a.pos));
+    int distance = w.dist(p, a.pos);
+    bool moving = distance == 1 ||
+                  (distance == 2 && w.pavedAt(p) && w.pavedAt(a.pos) &&
+                   (p % w.n == a.pos % w.n || p / w.n == a.pos / w.n));
     auto pt = moving ? screen(p) * (1 - f) + screen(a.pos) * f : screen(a.pos);
     auto h = hash32(a.id);
     return pt + QPointF((int(h % 19) - 9) * .022 * zoom, (int(h / 19 % 13) - 6) * .022 * zoom);
@@ -312,11 +315,10 @@ void Game::actors() {
         if (manual)
             from = controlPrev;
         int dx = a.pos % w.n - from % w.n, dy = a.pos / w.n - from / w.n;
-        bool moving =
-            (dx || dy) && ((abs(dx) <= 1 && abs(dy) <= 1) || (abs(dx) + abs(dy) == 2 && w.pavedAt(a.pos)));
+        bool moving = dx != 0 || dy != 0;
         int face = facing.value(a.id, 0);
         if (moving) {
-            face = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2;
+            face = abs(dx) >= abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 0 : 2);
             facing.insert(a.id, face);
         }
         if (!moving && (a.act == Talking || (a.act == Working && a.taskEnd > w.day)) && a.goal >= 0 &&
@@ -361,10 +363,7 @@ void Game::actors() {
             g->fillRect(QRectF(b.x() - .54 * s, b.y() - .67 * s, .43 * s, .49 * s), rgb(0x784431));
             g->fillRect(QRectF(b.x() - .54 * s, b.y() - .59 * s, .43 * s, .10 * s), rgb(0xe5ab60));
         }
-        if (z > 9)
-            stamp(art.character(a, face, pose), b, s, .91);
-        else
-            stamp(art.folk[a.race][pose % 2], b, s, .89);
+        stamp(art.character(a, face, pose), b, s, .91);
         if (z > 22 && !moving && a.id != w.controlled) {
 
             if (a.town >= 0 && a.act == Working && a.goal >= 0 && a.taskEnd > w.day &&

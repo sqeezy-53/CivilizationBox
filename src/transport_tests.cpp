@@ -101,4 +101,23 @@ int main() {
     for (int j = 0; j < 120 && w.spans.front().stage < 3; ++j)
         w.tick();
     check(w.spans.front().stage == 3 && w.map[deck].walk(), "autonomous repair");
+    // A paved landing must not skip the first tile after the bridge.
+    int landing = b.end(), straight = landing + b.step, beyond = straight + b.step;
+    int turn = straight + (b.step == 1 ? w.n : 1);
+    w.paved.resize(w.map.size());
+    for (int p : {landing, straight, beyond, turn}) {
+        w.map[p].g = Plain;
+        w.map[p].road = 1;
+        w.paved[p] = 1;
+    }
+    Person pedestrian;
+    pedestrian.id = (w.day & 1) ^ 1;
+    pedestrian.pos = landing;
+    w.beginTraffic();
+    w.traffic[landing] = 1;
+    w.traffic[straight] = w.traffic[beyond] = w.traffic[turn] = 0;
+    pedestrian.pos = w.approach(pedestrian, beyond);
+    check(pedestrian.pos == straight, "resident takes one step off paved bridge landing");
+    check(w.approach(pedestrian, turn) == turn, "resident can turn after the bridge");
+
 }

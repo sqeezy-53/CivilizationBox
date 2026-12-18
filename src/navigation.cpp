@@ -107,11 +107,20 @@ int World::approach(Person &a, int dest, int reach) {
     }
     if (best == p)
         return p;
+    // Slow to single steps at the bridge approaches as well as on the deck.
+    auto nextToBridge = [&](int tile) {
+        for (auto [dx, dy] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int neighbor = offset(tile, dx, dy);
+            if (neighbor >= 0 && map[neighbor].road == 2)
+                return true;
+        }
+        return false;
+    };
     // A faster second step only on a straight, clear paved stretch.
     if (((a.id + day) & 1) && pavedAt(p) && pavedAt(best) && !traffic[best] && dist(best, dest) > reach) {
         int step = best - p, q = best + step;
         if ((abs(step) == 1 || abs(step) == n) && q >= 0 && q < n * n && dist(q, best) == 1 && pavedAt(q) &&
-            !traffic[q] && dist(q, dest) < dist(best, dest))
+            !traffic[q] && dist(q, dest) < dist(best, dest) && !nextToBridge(p) && !nextToBridge(q))
             best = q;
     }
     if (traffic[best] >= 2 && traffic[best] >= traffic[p])

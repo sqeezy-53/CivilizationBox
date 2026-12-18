@@ -754,14 +754,24 @@ void Game::focusOutEvent(QFocusEvent *) {
     finishStroke();
     panning = miniDrag = false;
 }
+static int cyr(int k) {
+    // ру раскладка: Ц Ф Ы В = физ WASD
+    switch (k) {
+    case 0x0426: return Qt::Key_W;
+    case 0x0424: return Qt::Key_A;
+    case 0x042b: return Qt::Key_S;
+    case 0x0412: return Qt::Key_D;
+    }
+    return k;
+}
 void Game::keyReleaseEvent(QKeyEvent *e) {
     if (!e->isAutoRepeat())
-        held.remove(e->key());
+        held.remove(cyr(e->key()));
 }
 void Game::keyPressEvent(QKeyEvent *e) {
     if (pending.valid())
         return;
-    int k = e->key();
+    int k = cyr(e->key());
     if (keyboard >= 0) {
         if (k != Qt::Key_Escape) {
             int old = opt.keys[keyboard];

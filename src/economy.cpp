@@ -728,7 +728,12 @@ void World::sail(Link &l) {
         if (next < 0 || next >= int(l.route.size()) || (!l.sea && !map[l.route[next]].walk()) ||
             (l.sea && l.built && next && next + 1 < int(l.route.size()) && !navigable(l.route[next])))
             break;
+        bool bridgeStep = !l.sea && (map[l.route[l.leg]].road == 2 || map[l.route[next]].road == 2);
+        if (bridgeStep && i > 0)
+            break;
         l.leg = next;
+        if (bridgeStep)
+            break;
     }
     if (auto *a = person(l.captain))
         a->pos = l.route[l.leg];

@@ -428,14 +428,26 @@ void Game::render() {
                 auto *a = w.person(l.captain);
                 if (!a)
                     continue;
-                auto p = screen(l.route[clamp(l.previous, 0, int(l.route.size() - 1))]);
-                p += (screen(l.route[l.leg]) - p) * clamp(acc, 0., 1.);
+                int last = int(l.route.size()) - 1;
+                int previous = clamp(l.previous, 0, last);
+                int steps = abs(l.leg - previous);
+                int direction = steps ? (previous < l.leg ? 1 : -1) : l.direction;
+                double travel = steps * clamp(acc, 0., 1.);
+                int completed = min(int(travel), max(0, steps - 1));
+                int start = previous + completed * direction;
+                int end = clamp(start + direction, 0, last);
+                if (start == end)
+                    start = clamp(end - direction, 0, last);
+                auto heading = screen(l.route[end]) - screen(l.route[start]);
+                auto p = steps ? screen(l.route[start]) + heading * (travel - completed)
+                               : screen(l.route[l.leg]);
                 if (p.x() < -z || p.y() < -z || p.x() > sw + z || p.y() > sh + z)
                     continue;
-                stampImage(art.character(*a, l.direction > 0 ? 1 : 3,
-                                         l.leg == l.previous ? 0 : 1 + int(motionTime * 9) % 8),
+                int face = heading.x() > 0 ? 1 : heading.x() < 0 ? 3 : heading.y() < 0 ? 2 : 0;
+                facing.insert(a->id, face);
+                stampImage(art.character(*a, face, steps ? 1 + int(motionTime * 9) % 8 : 0),
                            p, z * .72, .91);
-                auto cart = p + QPointF(-.44 * l.direction * z, 0);
+                auto cart = p - heading * .44;
                 g->fillRect(QRectF(cart.x() - .23 * z, cart.y() - .16 * z, .46 * z, .16 * z), rgb(0x744632));
                 for (int k : {-1, 1})
                     g->fillRect(
