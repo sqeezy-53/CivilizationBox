@@ -26,6 +26,76 @@ int diagnostics(Game &a, QString dir) {
         if (!pass)
             exit(4);
     };
+    if (qEnvironmentVariableIsSet("CBOX_SEA_CHECK")) {
+        if (QGuiApplication::platformName() != "offscreen" &&
+            !QCoreApplication::arguments().contains("--no-audio"))
+            a.audio.init();
+        World sea;
+        sea.scenario(2);
+        a.start(std::move(sea));
+        a.clean = true;
+        a.opt.names = false;
+        int kinds = 0, crops = 0, goods = 0, swim = 0, passengers = 0, landed = 0, kids = 0;
+        bool saved = false, night = false;
+        auto view = [&](int p, QString name) {
+            a.focus(p, 42);
+            a.zoom = a.target;
+            a.acc = .6;
+            shot(name);
+            for (int j = 0; j < 6; j++) {
+                a.rate = 0;
+                a.step(.016);
+                QTest::qWait(16);
+            }
+            a.acc = 0;
+        };
+        for (int i = 0; i < 240; i++) {
+            int old = a.w.towns.size();
+            a.w.tick();
+            for (auto &v : a.w.fleet)
+                if (!v.crew.empty() && v.step > 1) {
+                    if (!(kinds & (1 << v.kind)))
+                        view(v.route[v.step], "ship-" + a.num(v.kind));
+                    kinds |= 1 << v.kind;
+                    if (!saved && v.kind == Ferry) {
+                        World copy;
+                        auto bytes = a.w.pack();
+                        saved = copy.unpack(bytes) && copy.pack() == bytes;
+                        if (saved)
+                            a.w = std::move(copy);
+                        break;
+                    }
+                }
+            for (auto &t : a.w.fields)
+                crops |= 1 << t.stage;
+            for (auto &p : a.w.people) {
+                if (p.moved == a.w.day && p.town >= 0) {
+                    if (p.town >= old)
+                        landed++;
+                    else
+                        passengers++;
+                }
+                if (p.job == Child && p.act == Playing && p.pos != p.prev)
+                    kids++;
+                if (p.act == Playing && a.w.map[p.pos].water() && !a.w.map[p.pos].road && !swim++)
+                    view(p.pos, "swimming");
+            }
+            if (!night && a.w.day % Year == 24 && !a.w.lamps.empty()) {
+                view(a.w.lamps.front().pos, "street");
+                night = true;
+            }
+        }
+        for (auto &l : a.w.links)
+            if (l.sea)
+                goods += l.moved;
+        std::cout << "fleet " << kinds << " crops " << crops << " goods " << goods << " passenger arrivals "
+                  << passengers << " new town arrivals " << landed << " swim " << swim << " child moves "
+                  << kids << " audio " << a.audio.phase << std::endl;
+        check(saved && kinds == 15 && crops == 15 && goods > 0 && passengers > 0 && landed > 0 && swim > 0 &&
+                  kids > 0,
+              "archipelago");
+        return 0;
+    }
     if (qEnvironmentVariableIsSet("CBOX_SKY_CHECK")) {
         a.clean = true;
         if (!QCoreApplication::arguments().contains("--no-audio"))

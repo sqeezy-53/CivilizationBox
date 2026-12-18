@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
         std::cout << "migrated day " << w.day << " people " << w.people.size() << "\n";
         World z;
         if (!z.unpack(w.pack()) || z.people.size() != w.people.size() || z.delegates != w.delegates ||
-            z.returning != w.returning || z.wars.size() != w.wars.size() || !z.pack().startsWith("CBOX009"))
+            z.returning != w.returning || z.wars.size() != w.wars.size() || !z.pack().startsWith("CBOX010"))
             return 2;
         for (int j = 0; j < 100; j++)
             z.tick();
@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
             World z;
             if (!z.unpack(w.pack()) || z.people.size() != w.people.size() || z.delegates != w.delegates ||
                 z.returning != w.returning || z.wars.size() != w.wars.size() ||
-                !z.pack().startsWith("CBOX009"))
+                !z.pack().startsWith("CBOX010"))
                 return 4;
             w = std::move(z);
         }

@@ -307,7 +307,7 @@ void World::gather(Campaign &c) {
         int idx = side * 8, sign = side ? 1 : -1;
         for (auto &a : people) {
             if (a.town != (side ? c.b : c.a) || a.id == controlled || a.job == King || a.job == Child ||
-                a.amount || onDuty(a.id))
+                a.amount || aboard.contains(a.id) || onDuty(a.id))
                 continue;
             int j = idx % 8, y = (j % 4) * 2 - 3;
             c.ids[idx] = a.id;

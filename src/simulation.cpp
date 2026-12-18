@@ -65,6 +65,10 @@ void World::citizens() {
     beginTraffic();
     int available = cap - int(people.size());
     vector<vector<int>> singles(towns.size());
+    QHash<int, vector<int>> playGroups;
+    for (auto &kid : people)
+        if (kid.job == Child && kid.town >= 0 && !kid.inside)
+            playGroups[kid.town].push_back(kid.id);
     vector<Person> children;
     vector<array<int, 12>> jobs(towns.size());
     for (auto &a : people)
@@ -97,6 +101,24 @@ void World::citizens() {
         if (!rules[Ageing])
             a.born++;
         int age = (day - a.born) / Year;
+        if (aboard.contains(a.id)) {
+            a.inside = a.commute = 0;
+            a.act = Hauling;
+            if (rules[Hunger] && day % 2 == 0)
+                a.hunger = min(100, a.hunger + 1);
+            if (a.hunger >= 55 && t.spend(Food, 1))
+                a.hunger -= 50;
+            continue;
+        }
+        if (a.act == Playing && map[a.pos].water() && a.goal >= 0 && map[a.goal].walk() &&
+            dist(a.pos, a.goal) == 1) {
+            if (day < a.taskEnd && weather == Fair && localTemp(a.pos) > 16 && !night())
+                continue;
+            a.pos = a.goal;
+            a.goal = -1;
+            a.taskEnd = 0;
+            a.act = Seeking;
+        }
         if (!map[a.pos].land() && !onDuty(a.id)) {
             int j = suitable(a.pos, a.race, 4);
             if (j >= 0)
@@ -295,6 +317,43 @@ void World::citizens() {
             }
         }
         bool breakTime = hour >= 5 && hour <= 10 && (a.id + day / Year) % 3 == 0;
+        if (breakTime && a.job != Child && !a.amount && !onTask && weather == Fair && day % Year == 6 &&
+            hash32(a.id + day) % 10 == 0 && map[a.pos].walk()) {
+            for (int d : {1, -1, n, -n}) {
+                int p = a.pos + d;
+                if (p >= 0 && p < n * n && dist(p, a.pos) == 1 && map[p].water() && !map[p].road &&
+                    map[p].h >= 42 && localTemp(p) > 16) {
+                    a.goal = a.pos;
+                    a.pos = p;
+                    a.act = Playing;
+                    a.taskEnd = day + 2;
+                    break;
+                }
+            }
+            if (map[a.pos].water())
+                continue;
+        }
+        if (a.job == Child && !evening && !night && hour < 10 && !a.amount) {
+            auto &group = playGroups[a.town];
+            if (!group.empty()) {
+                int lead = group[(day / 5 + (a.id % 3) * 3) % group.size()];
+                auto *other = person(lead);
+                if (other && !other->inside && dist(other->pos, home) < 9) {
+                    int q = other->pos;
+                    if (lead == a.id || dist(q, a.pos) < 2) {
+                        auto seed = hash32(lead + day / 5);
+                        q = offset(home, int(seed % 9) - 4, int(seed / 11 % 9) - 4);
+                    }
+                    if (q >= 0 && map[q].walk() && traffic[q] < 2 && q != a.last) {
+                        a.goal = q;
+                        a.act = Playing;
+                        a.pos = approach(a, q, 0);
+                        a.mood = min(100, a.mood + 2);
+                        continue;
+                    }
+                }
+            }
+        }
         if (!a.amount && !finishWork && !nearWork && ((breakTime && !onTask) || a.job == Child || evening)) {
             if (a.act != Playing || a.goal < 0 || !map[a.goal].land()) {
                 a.act = Playing;
@@ -626,6 +685,7 @@ void World::tick() {
         politics();
     else if (!rules[Conflict] || laws[Pacifist])
         enforce();
+    seafaring();
     assignBuildings();
     if (day % Year == 0)
         collect();

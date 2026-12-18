@@ -116,11 +116,47 @@ bool World::installLamp(int i, int p) {
         }
     return false;
 }
+// The camera looks north. A tall roof one or two rows south covers the kerb.
+int World::lampSide(int p) const {
+    for (int side : {1, -1}) {
+        bool clear = true;
+        for (int dy = 0; dy <= 2; dy++)
+            for (int dx : {0, side}) {
+                int q = offset(p, dx, dy);
+                if (q >= 0 && (map[q].road == 3 || (dy > 0 && map[q].tree())))
+                    clear = false;
+            }
+        if (clear)
+            return side;
+    }
+    return 0;
+}
 void World::streets() {
     if (std::erase_if(lamps, [&](auto &l) { return !towns[l.town].count || map[l.pos].road != 1; }))
         relight();
     if (day % 6 != 0)
         return;
+    bool moved = false;
+    for (auto &l : lamps)
+        if (!lampSide(l.pos)) {
+            vector<int> open{l.pos};
+            for (size_t j = 0; j < open.size() && open.size() < 40; j++) {
+                int p = open[j];
+                if (lampSide(p) && !lampAt(p)) {
+                    l.pos = p;
+                    moved = true;
+                    break;
+                }
+                for (int d : {1, -1, n, -n}) {
+                    int q = p + d;
+                    if (q >= 0 && q < n * n && dist(p, q) == 1 && dist(l.pos, q) <= 4 && map[q].road == 1 &&
+                        std::find(open.begin(), open.end(), q) == open.end())
+                        open.push_back(q);
+                }
+            }
+        }
+    if (moved)
+        relight();
     for (int i = 0; i < int(towns.size()); i++) {
         auto &t = towns[i];
         if (t.count < 12 || t.homeless || t.stock[Wood] < 12 || t.stock[Stone] < 5)
@@ -137,7 +173,7 @@ void World::streets() {
                 for (int x = -2; x <= 2; x++) {
                     int p = offset(origin, x, y);
                     if (p < 0 || map[p].road != 1 || lit(p) || (!illumination.empty() && illumination[p]) ||
-                        lampAt(p))
+                        lampAt(p) || !lampSide(p))
                         continue;
                     int score = importance - dist(p, origin);
                     for (int d : {-1, 1, -n, n})

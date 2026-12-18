@@ -307,6 +307,35 @@ void Game::render() {
         g->drawImage(mapRect, borders);
     if (profiling)
         costs[0] += paintTime.nsecsElapsed();
+    auto vessel = [&](int kind, const vector<int> &route, int from, int to) {
+        if (route.empty() || (layer != 0 && layer != 10))
+            return;
+        double pos = std::lerp(double(from), double(to), clamp(acc, 0., 1.));
+        int a = clamp(int(pos), 0, int(route.size()) - 1), b = min(a + 1, int(route.size()) - 1);
+        auto p = screen(route[a]), delta = screen(route[b]) - p;
+        p += delta * (pos - a);
+        if (p.x() < -3 * z || p.y() < -3 * z || p.x() > sw + 3 * z || p.y() > sh + 3 * z)
+            return;
+        double s = max(10., z * array<double, 5>{1.05, 1.56, 1.78, 2.1, 1.91}[kind]);
+        g->save();
+        g->translate(p);
+        if ((to < from ? -1 : 1) * delta.x() < 0)
+            g->scale(-1, 1);
+        double wave = sin(motionTime * 4 + route.front());
+        if (z > 6 && to != from) {
+            g->setPen(QPen(Color(215, 255, 255, 170), max(1., s * .035)));
+            for (int j : {-1, 1}) {
+                g->drawLine(QPointF(-s * .32, 0), QPointF(-s * (.73 + .1 * wave), j * s * .11));
+                if (kind <= Ferry)
+                    g->drawLine(QPointF(0, -s * .09), QPointF(s * wave * .24, s * .18 * j));
+            }
+        }
+        g->rotate(wave * 3 + clamp(delta.y() / z, -1., 1.) * 7);
+        stampImage(art.boats[kind], QPointF(0, wave * .032 * s), s, .79);
+        g->restore();
+    };
+    for (auto &v : w.fleet)
+        vessel(v.kind, v.route, v.prev, v.step);
     for (auto &l : w.links) {
         if (!w.towns[l.a].count || !w.towns[l.b].count)
             continue;
@@ -318,8 +347,8 @@ void Game::render() {
             g->drawPolyline(line);
         }
         if (l.sea && w.rules[Trade] && l.relation >= 0 && (layer == 0 || layer == 10)) {
-            int q = l.leg;
-            stampImage(art.ship, screen(l.route[q]) + QPointF(0, sin(clock * 2) * 2), max(12., z * 1.8));
+            if (l.built)
+                vessel(Freighter, l.route, l.previous, l.leg);
         }
     }
     if (layer == 0 || layer == 10 || layer == 1 || layer == 2 || layer >= 11) {
@@ -348,12 +377,22 @@ void Game::render() {
                 if (w.night())
                     for (auto &l : w.lamps)
                         if (l.state == 1) {
-                            auto pt = screen(l.pos) + QPointF(.35 * z, -.45 * z);
+                            auto pt = screen(l.pos) + QPointF(.33 * w.lampSide(l.pos) * z, -.443 * z);
                             stampImage(art.halo, pt, z * l.radius * 2, .5);
                             stampImage(art.halo, pt, z * 1.35, .5);
                             g->fillRect(QRectF(pt.x() - z * .10, pt.y() - z * .12, z * .22, z * .23),
                                         rgb(0xfff5aa));
                         }
+                if (w.night())
+                    for (auto &t : w.towns)
+                        if (t.count && t.b[Port])
+                            for (auto &h : t.houses)
+                                if (h.kind == Port) {
+                                    auto pt = screen(h.pos) + QPointF(-.68 * z, -1.34 * z);
+                                    stampImage(art.halo, pt, z * 5, .5);
+                                    g->fillRect(QRectF(pt.x() - .09 * z, pt.y() - .09 * z, .18 * z, .18 * z),
+                                                rgb(0xffed96));
+                                }
                 QSet<int> occupied;
                 for (auto &a : w.people)
                     if (a.inside && a.town >= 0 && a.home >= 0 && a.home < int(w.towns[a.town].houses.size()))

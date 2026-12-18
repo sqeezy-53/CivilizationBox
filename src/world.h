@@ -261,6 +261,7 @@ struct Link {
     vector<int> route;
     Stock cargo{};
     int leg = 0, direction = 1;
+    int captain = 0, built = 0, previous = 0;
     bool docked() const { return direction > 0 ? leg == 0 : leg == int(route.size()) - 1; }
 };
 struct Event {
@@ -322,7 +323,22 @@ enum Sky { Fair, Drizzle, Flurries, DrySpell, Downpour, AuroraSky, Overcast, Thu
 struct Lantern {
     int pos, town, radius, state; // -1 damaged, 0 planned, 1 complete
 };
+enum BoatType { Skiff, Ferry, Survey, Settlers, Freighter };
+struct Voyage {
+    int town = 0, kind = 0, dest = -1, step = 0, prev = 0, home = 0, land = -1, fish = 0;
+    vector<int> route, crew;
+};
+struct FieldCycle {
+    int pos, stage, last;
+};
 struct World {
+    vector<Voyage> fleet;
+    vector<FieldCycle> fields;
+    QSet<int> aboard;
+    void seafaring();
+    int lampSide(int p) const;
+    FieldCycle *fieldAt(int p);
+
     vector<Lantern> lamps;
     vector<u8> illumination, snow;
     int weatherStart = 0, weatherEnd = 0, nextWeather = 0, wind = 0;

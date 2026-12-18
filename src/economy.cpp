@@ -137,6 +137,30 @@ void World::work(Person &a, Town &t) {
     };
     switch (a.job) {
     case Farmer: {
+        bool plot = map[resource].road == 3 && std::any_of(t.houses.begin(), t.houses.end(), [&](auto &h) {
+                        return h.kind == Farm && h.pos == resource;
+                    });
+        if (plot) {
+            auto *crop = fieldAt(resource);
+            if (!crop) {
+                fields.push_back({resource, 0, day});
+                crop = &fields.back();
+            }
+            if (localTemp(resource) < 1 && season() == 3)
+                break;
+            if (crop->stage < 2) {
+                if (crop->stage == 0 || crop->last < day) {
+                    ++crop->stage;
+                    crop->last = day;
+                }
+                break;
+            }
+            if (crop->stage == 2)
+                break;
+            crop->stage = 0;
+            crop->last = day;
+        }
+
         int value = (u.f * 2 + u.m) / 3 + (t.b[Farm] ? 25 : 0) + (t.knows(Agriculture) ? 13 : 0) +
                     (a.race == 1 ? 14 : 0) + t.b[Well] * 8 +
                     (wetSky()       ? 16
@@ -147,7 +171,8 @@ void World::work(Person &a, Town &t) {
         if (weather == 4 && u.g == Swamp)
             value /= 3;
         if (rnd(110) < max(18, value))
-            carry(rnd(3) ? Grain : Veg, 1 + power + (t.b[Farm] > 1));
+            carry((plot ? hash32(resource) % 3 : rnd(3)) ? Grain : Veg,
+                  (1 + power + (t.b[Farm] > 1)) * (plot ? 4 : 1));
         break;
     }
     case Logger:
@@ -240,8 +265,19 @@ void World::build(int i) {
         if (t.houses.size() >= 256)
             return;
         int k = -1;
-        if (day && t.homeless && t.knows(Masonry) && t.stock[Wood] >= 10 && t.stock[Stone] >= 10 &&
-            t.labor >= 60) {
+        // Reuse construction crews first for housing, then reserve space for incoming supplies.
+        bool rebuilding = false;
+        for (auto e = log.rbegin(); e != log.rend() && day - e->day <= Year * 3; ++e)
+            if (e->kind == Damage && (e->arg >> 19) > 0 && dist(e->pos, t.pos) < 12) {
+                rebuilding = true;
+                break;
+            }
+        if (rebuilding && t.labor < 60 && t.stock[Tools] > 5 && t.count >= 10) {
+            t.spend(Tools, 1);
+            t.labor += min(4, t.count / 10);
+        }
+        if (day && (t.homeless || (rebuilding && t.labor >= 60)) && t.knows(Masonry) && t.stock[Wood] >= 10 &&
+            t.stock[Stone] >= 10 && t.labor >= 60) {
             for (auto &b : t.houses)
                 if (b.kind == House && b.level < 3) {
                     t.spend(Wood, 10);
@@ -301,8 +337,12 @@ void World::build(int i) {
                 k = Farm;
             // Add storage when harvested supplies risk spoilage.
             int limit = 60 + t.count * 3 + t.b[Store] * 180;
+            // Salvaged materials and food compete for covered space during reconstruction.
+            bool crowded =
+                rebuilding &&
+                t.stock[Wood] + t.stock[Stone] + t.stock[Food] + t.stock[Grain] + t.stock[Tools] > limit;
             if (k < 0 && day && t.stock[Wood] >= 18 && t.stock[Stone] >= 10 &&
-                (t.stock[Grain] > limit || t.stock[Wood] > limit || t.stock[Food] >= limit))
+                (crowded || t.stock[Grain] > limit || t.stock[Wood] > limit || t.stock[Food] >= limit))
                 k = Store;
             if (k < 0 && t.beds() < t.count + 8)
                 k = House;
@@ -407,6 +447,17 @@ void World::build(int i) {
             bridges++;
     if (t.stock[Wood] < cost + bridges * 2)
         return;
+    if (day && k == House && t.count >= 12 && !t.homeless && t.frame == 1) {
+        bool assigned = false, present = false;
+        for (auto &a : people)
+            if (a.town == i && a.job == Builder && !aboard.contains(a.id)) {
+                assigned = true;
+                if (dist(a.pos, p) <= 1 && a.act == Working)
+                    present = true;
+            }
+        if (assigned && !present)
+            return;
+    }
     if (day && k == House && t.frame < 2) {
         ++t.frame;
         return;
@@ -590,7 +641,7 @@ void World::settle(int i) {
             near(j, 21) >= 0 || !map[j].land() || map[j].f < 34)
             continue;
         bool sailed = path(t.pos, j, false, 4500).empty();
-        if (sailed && !t.b[Port])
+        if (sailed)
             continue;
         int dest = towns.size(), race = t.race, r = t.realm;
         t.spend(Food, 65);
@@ -603,7 +654,7 @@ void World::settle(int i) {
         recordChange(dest, -1, towns[r].polity, Colonisation);
         int count = 0;
         for (auto &a : people)
-            if (a.town == i && !onDuty(a.id) && a.job != King && a.job != Child) {
+            if (a.town == i && !onDuty(a.id) && !aboard.contains(a.id) && a.job != King && a.job != Child) {
                 if (a.mate)
                     if (auto *m = person(a.mate))
                         m->mate = 0;
@@ -623,6 +674,7 @@ void World::settle(int i) {
     }
 }
 void World::sail(Link &l) {
+    l.previous = l.leg;
     if (!l.sea || l.route.size() < 2 || !rules[Trade] || l.relation < 0)
         return;
     auto &from = towns[l.direction > 0 ? l.a : l.b];
@@ -632,10 +684,44 @@ void World::sail(Link &l) {
     // A ship waits at its berth for the seasonal market.
     if (l.docked() && day % 12 != 1)
         return;
+    if (l.built && (!from.b[Port] || !to.b[Port]))
+        return;
+    if (from.b[Port] && to.b[Port]) {
+        if (l.docked() && !l.captain && std::all_of(l.cargo.begin(), l.cargo.end(), [](int c) { return !c; }))
+            return;
+        if (!l.built) {
+            if (from.stock[Wood] < 10 || from.stock[Tools] < 1)
+                return;
+            from.spend(Wood, 10);
+            from.spend(Tools, 1);
+            l.built = 1;
+        }
+        if (!l.captain) {
+            for (auto &a : people)
+                if (a.town == (l.direction > 0 ? l.a : l.b) && a.job != Child && a.job != King && !a.amount &&
+                    !onDuty(a.id) && !aboard.contains(a.id) && a.id != controlled) {
+                    l.captain = a.id;
+                    aboard.insert(a.id);
+                    a.inside = a.commute = 0;
+                    a.goal = -1;
+                    break;
+                }
+            if (!l.captain)
+                return;
+        }
+    }
     int pace = from.knows(Transit) ? 3 : 2;
     if (weather == 4 || weather == Thunderstorm)
         pace = 1;
-    l.leg = clamp(l.leg + l.direction * pace, 0, int(l.route.size()) - 1);
+    for (int i = 0; i < pace; i++) {
+        int next = l.leg + l.direction;
+        if (next < 0 || next >= int(l.route.size()) ||
+            (l.built && next && next + 1 < int(l.route.size()) && !map[l.route[next]].water()))
+            break;
+        l.leg = next;
+    }
+    if (auto *a = person(l.captain))
+        a->pos = l.route[l.leg];
     if (l.leg != 0 && l.leg != int(l.route.size()) - 1)
         return;
     for (int k = 0; k < Resources; k++) {
@@ -648,6 +734,15 @@ void World::sail(Link &l) {
         from.exports += q;
         to.imports += q;
         l.cargo[k] = 0;
+    }
+    if (auto *a = person(l.captain)) {
+        if ((l.direction > 0 ? l.b : l.a) == a->town) {
+            a->pos = a->prev = arrival(to.pos, a->id, 3);
+            a->goal = -1;
+            a->act = Seeking;
+            aboard.remove(a->id);
+            l.captain = 0;
+        }
     }
     l.direction = -l.direction;
 }
@@ -697,7 +792,10 @@ void World::trade(Link &l) {
         if (l.sea) {
             if (!l.docked() || (delta > 0) != (l.direction > 0) || l.cargo[k])
                 continue;
-            int shipment = min(q * 4, abs(delta) / 2);
+            int room = 96;
+            for (int carried : l.cargo)
+                room -= carried;
+            int shipment = min({q * 4, abs(delta) / 2, max(0, room)});
             if (k == Food)
                 shipment = min(shipment, from.stock[k] - from.count);
             from.stock[k] -= shipment;
@@ -734,14 +832,14 @@ void World::politics() {
             if ((origin.crisis || origin.unrest >= 55) && origin.count > 4) {
                 for (auto &l : links) {
                     int j = l.a == i ? l.b : l.b == i ? l.a : -1;
-                    if (j < 0 || l.relation < 0)
+                    if (j < 0 || l.sea || l.relation < 0)
                         continue;
                     auto &dest = towns[j];
                     if (dest.count >= dest.beds() || dest.stock[Food] < dest.count * 2)
                         continue;
                     int emigrants = 0;
                     for (auto &a : people)
-                        if (a.town == i && !onDuty(a.id) && a.job != King &&
+                        if (a.town == i && !onDuty(a.id) && !aboard.contains(a.id) && a.job != King &&
                             (a.hunger > 35 || origin.unrest >= 55) && a.job != Child) {
                             a.town = j;
                             a.moved = day;

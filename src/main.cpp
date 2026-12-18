@@ -137,6 +137,41 @@ void Game::step(double dt) {
     frame++;
     if (playing && w.weather == Thunderstorm && w.day - w.weatherStart == 3 && acc < .05 && audio.rumble < .1)
         audio.rumble = 1;
+    if (playing && audio.io && frame % 8 == 0) {
+        int x = clamp(int(cx), 0, w.n - 1), y = clamp(int(cy), 0, w.n - 1);
+        double coast = 0, trees = 0, harbor = 0, bazaar = 0, work = 0, walk = 0;
+        double close = clamp(zoom / 24., 0., 1.);
+        for (int j = -5; j <= 5; j++)
+            for (int i = -5; i <= 5; i++) {
+                int p = w.at(x + i, y + j);
+                if (p < 0)
+                    continue;
+                coast += w.map[p].water();
+                trees += w.map[p].tree();
+            }
+        for (auto &v : w.fleet)
+            if (!v.route.empty() && w.dist(v.route[v.step], w.at(x, y)) < 10)
+                harbor = close;
+        for (auto &a : w.people)
+            if (!a.inside && w.dist(a.pos, w.at(x, y)) < 7) {
+                if (a.prev != a.pos)
+                    walk = close * (w.map[a.pos].road ? .8 : .4);
+                if (a.act != Working || a.taskEnd <= w.day)
+                    continue;
+                if (a.job == Builder || a.job == Maker)
+                    work = close;
+                if (a.job == Trader)
+                    bazaar = close;
+            }
+        auto ease = [](double &v, double dest) { v += (dest - v) * .25; };
+        ease(audio.woods, min(1., trees / 23));
+        ease(audio.shore, min(1., coast / 38));
+        ease(audio.port, rate ? harbor : 0);
+        ease(audio.market, bazaar);
+        ease(audio.hammer, rate ? work : 0);
+        ease(audio.steps, rate ? walk : 0);
+        ease(audio.nightfall, w.night());
+    }
     audio.stream(opt.vol, playing ? w.weather : 0,
                  playing && w.map[w.at(clamp(int(cx), 0, w.n - 1), clamp(int(cy), 0, w.n - 1))].water());
     if (pending.valid()) {

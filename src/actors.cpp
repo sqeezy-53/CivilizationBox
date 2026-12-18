@@ -125,6 +125,12 @@ void Game::actors() {
                     }
                 }
             }
+            if (h.kind == Farm) {
+                auto *f = w.fieldAt(h.pos);
+                queue.push_back({b + QPointF(0, z * .43), nullptr,
+                                 &art.crops[hash32(h.pos) % 3][f ? f->stage : 0], size, Farm});
+                continue;
+            }
             queue.push_back(
                 {b + QPointF(0, z * .43), nullptr,
                  &art.facade(t.race, h.kind, h.pos + t.custom, h.level + (h.kind != House && t.epoch() >= 4)),
@@ -141,7 +147,18 @@ void Game::actors() {
         if (t.site >= 0 && z > 6) {
             auto b = screen(t.site);
             g->fillRect(QRectF(b.x() - z, b.y() - .2 * z, z * 2, z * .4), Color(87, 58, 50, 154));
+            for (int j = 0; j < 3; j++)
+                g->fillRect(QRectF(b.x() + z * .42, b.y() + z * (.18 - j * .115), z * .49, z * .09),
+                            rgb(j % 2 ? 0xa46239 : 0xe6a45f));
             if (t.plan == House) {
+                for (int j : {-1, 1}) {
+                    g->fillRect(QRectF(b.x() + j * z * .9, b.y() - z * 1.35, z * .065, z * 1.55),
+                                rgb(0x714431));
+                    for (int k = 0; k < 3; k++)
+                        g->fillRect(
+                            QRectF(b.x() + j * z * .9 - .16 * z, b.y() - .45 * z * k, .38 * z, .07 * z),
+                            rgb(0xd29258));
+                }
                 for (int j : {-1, 1}) {
                     g->fillRect(QRectF(b.x() + j * z * .74, b.y() - (.38 + .48 * t.frame) * z, z * .12,
                                        z * (.5 + .48 * t.frame)),
@@ -159,7 +176,7 @@ void Game::actors() {
         }
     }
     for (auto &l : w.lamps) {
-        auto pt = screen(l.pos) + QPointF(.33 * z, .23 * z);
+        auto pt = screen(l.pos) + QPointF(.33 * w.lampSide(l.pos) * z, .23 * z);
         if (z > 7 && visible(pt, z))
             queue.push_back({pt, nullptr, &art.post[l.state + 1], z * .6, -4});
     }
@@ -194,7 +211,7 @@ void Game::actors() {
     QSet<int> active;
     if (z > 2)
         for (auto &a : w.people) {
-            if (a.inside)
+            if (a.inside || w.aboard.contains(a.id))
                 continue;
             if (w.onDuty(a.id))
                 continue;
@@ -306,6 +323,23 @@ void Game::actors() {
             facing.insert(a.id, face);
         }
         double phase = manual ? (clock - controlTime) / .11 : motionTime * 1.85;
+        if (a.job == Child && a.act == Playing && moving) {
+            phase *= 1.45;
+            b.ry() -= s * .095 * abs(sin(phase * 3.14159));
+        }
+        if (a.act == Playing && w.map[a.pos].water() && !w.map[a.pos].road) {
+            b.ry() += s * .26 + s * .045 * sin(motionTime * 5 + a.id);
+            g->save();
+            g->setClipRect(QRectF(b.x() - s, b.y() - s * 1.2, s * 2, s * .8), Qt::IntersectClip);
+            stamp(art.character(a, face, 0), b, s, .91);
+            g->restore();
+            for (int j : {-1, 1})
+                g->fillRect(QRectF(b.x() + s * (.33 * j - .18),
+                                   b.y() - s * (.42 + .06 * sin(6 * motionTime + j)), s * .36, s * .05),
+                            rgb(0xb7f7ee));
+            actorHits.push_back({b, a.id, s});
+            continue;
+        }
         int pose = moving ? 1 + (int(phase * 8) + a.id) % 8 : 0;
         if (z > 8) {
             g->setPen(Qt::NoPen);

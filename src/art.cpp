@@ -421,6 +421,19 @@ void building(QImage &im, int r, int k, int variant = 0, bool alternate = false)
             p.box(9, 4, 2, 10, ink);
             p.box(8, 4, 2, 7, light);
         }
+    if (k == Port) {
+        for (int x = 1; x < 27; x += 4) {
+            p.box(x, 26, 3, 4, 0xb37549);
+            p.box(x, 29, 1, 3, ink);
+        }
+        p.box(3, 5, 5, 21, ink);
+        p.box(4, 8, 3, 17, 0xf3dbb1);
+        for (int y : {11, 17, 23})
+            p.box(4, y, 3, 3, 0xba5045);
+        p.box(2, 5, 7, 4, ink);
+        p.box(3, 6, 5, 2, light);
+        p.poly(roof, {{1, 5}, {5, 1}, {10, 5}});
+    }
     if (k == Hospital) {
         p.box(11, 6, 3, 9, light);
         p.box(8, 9, 9, 3, light);
@@ -646,6 +659,44 @@ Art::Art() {
         p.box(12, 1, 6, 2, 0xf25941);
     }
     {
+        for (int k = 0; k < 5; k++) {
+            Pixel boat(boats[k], 28, 26);
+            int paint = array<int, 5>{0x7ecfc7, 0xd97550, 0x68a9da, 0xac77b6, 0xffcb70}[k];
+            boat.poly(ink, {{1, 16}, {28, 15}, {23, 23}, {6, 23}});
+            boat.box(6, 19, 17, 3, 0x89503c);
+            boat.box(4, 17, 21, 2, paint);
+            if (k != Skiff) {
+                boat.box(12, 2, 2, 15, ink);
+                boat.poly(light, {{14, 3}, {25, 15}, {14, 15}});
+                boat.box(14, 2, 7, 2, paint);
+                if (k >= Survey)
+                    boat.poly(paint, {{11, 6}, {11, 15}, {3, 15}});
+            }
+            if (k == Settlers || k == Freighter) {
+                boat.box(4, 12, 6, 5, 0xa56840);
+                boat.box(4, 13, 6, 1, light);
+            }
+            for (int x = 7; x <= (k == Ferry ? 20 : 7); x += 4) {
+                boat.box(x, 13, 3, 4, ink);
+                boat.box(x, 12, 2, 2, 0xf5c880);
+            }
+        }
+        for (int crop = 0; crop < 3; crop++)
+            for (int stage = 0; stage < 4; stage++) {
+                Pixel field(crops[crop][stage], 28, 32);
+                field.box(1, 15, 26, 14, 0x784633);
+                for (int y = 16; y < 29; y += 4)
+                    for (int x = 2; x < 26; x += 4) {
+                        field.box(x, y, 3, 2, 0xac6742);
+                        if (stage)
+                            field.box(x + 1, y + 1 - stage, 2, stage, stage == 1 ? 0xf9cd7c : 0x72aa40);
+                        if (stage == 3)
+                            field.box(x, y - 3, 3, 3, array<int, 3>{0xe98e46, 0xffdb64, 0xdca14a}[crop]);
+                    }
+                field.box(0, 26, 28, 2, 0xd19956);
+                for (int x = 1; x < 28; x += 6)
+                    field.box(x, 24, 2, 6, 0x84503b);
+            }
         Pixel p(logo, 32, 32);
         p.poly(0xe89550, {{1, 10}, {16, 17}, {16, 31}, {1, 23}});
         p.poly(0xac5542, {{16, 17}, {31, 10}, {31, 23}, {16, 31}});

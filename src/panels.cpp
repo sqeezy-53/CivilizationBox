@@ -1000,7 +1000,7 @@ void Game::inspector() {
             head2(tr2("Жизнь окончена", "Life ended"));
     }
     if (inspect == Ship) {
-        head2(tr2("Торговый корабль", "Merchant ship"), &art.ship);
+        head2(tr2("Торговый корабль", "Merchant ship"), &art.boats[Freighter]);
         auto it = std::find_if(w.links.begin(), w.links.end(),
                                [this](auto &l) { return l.a == selected && l.b == sub && l.sea; });
         if (it == w.links.end())
@@ -1012,6 +1012,8 @@ void Game::inspector() {
             row(tr2("Путь", "Distance"), num(l.direction > 0 ? l.leg : int(l.route.size()) - 1 - l.leg) +
                                              " / " + num(l.route.size() - 1));
             row(tr2("Доставлено", "Delivered"), num(l.moved));
+            if (auto *captain = w.person(l.captain))
+                human(captain->id, tr2("Капитан", "Captain"));
             titleRow(tr2("Груз", "Cargo"));
             int total = 0;
             for (int j = 0; j < Resources; j++)
@@ -1042,6 +1044,20 @@ void Game::inspector() {
                     : t.labor < 60                              ? tr2("Нужен труд", "Needs labour")
                                                                 : tr2("Возможно", "Available"),
                     gold());
+            }
+            if (b.kind == Port) {
+                for (auto &v : w.fleet)
+                    if (v.town == i) {
+                        row(word("Рыбацкая лодка|Паром|Разведчик|Переселенцы",
+                                 "Fishing boat|Ferry|Explorer|Colony ship", v.kind),
+                            v.crew.empty() ? tr2("У причала", "Docked")
+                                           : tr2("На борту ", "Aboard ") + num(v.crew.size()));
+                    }
+            }
+            if (b.kind == Farm) {
+                auto *f = w.fieldAt(b.pos);
+                row(tr2("Поле", "Field"),
+                    word("Подготовка|Посев|Рост|Урожай", "Tilling|Sowing|Growing|Ripe", f ? f->stage : 0));
             }
             int total = 0, in = 0;
             for (auto &a : w.people)

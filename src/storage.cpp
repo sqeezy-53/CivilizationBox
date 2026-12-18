@@ -4,6 +4,7 @@ namespace {
 struct Archive {
     QByteArray buf;
     qsizetype pos = 0;
+    bool marine = true;
     bool atmosphere = true;
     bool population = true;
     bool political = true, expanded = true;
@@ -170,6 +171,24 @@ struct Archive {
                         fields(w.weatherStart, w.weatherEnd, w.nextWeather, w.wind);
                         list(w.lamps, 65536);
                         list(w.snow, 65536);
+                        if (marine) {
+                            list(w.fields, 65536);
+                            for (auto &l : w.links)
+                                fields(l.captain, l.built, l.previous);
+                            int boats = w.fleet.size();
+                            field(boats);
+                            if (!ok || boats < 0 || boats > 2048) {
+                                ok = false;
+                                return;
+                            }
+                            if (read)
+                                w.fleet.resize(boats);
+                            for (auto &v : w.fleet) {
+                                fields(v.town, v.kind, v.dest, v.step, v.prev, v.home, v.land, v.fish);
+                                list(v.crew, 8);
+                                list(v.route, 65536);
+                            }
+                        }
                     }
                 }
             }
@@ -336,13 +355,14 @@ QByteArray World::pack() const {
     if (!a.ok)
         return {};
     auto data = qCompress(a.buf, 2);
-    return "CBOX009" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
+    return "CBOX010" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
 }
 bool World::unpack(const QByteArray &b) {
     if (b.size() < 44 || b.size() > 96000000 ||
         (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") &&
          !b.startsWith("CBOX004") && !b.startsWith("CBOX005") && !b.startsWith("CBOX006") &&
-         !b.startsWith("CBOX007") && !b.startsWith("CBOX008") && !b.startsWith("CBOX009")) ||
+         !b.startsWith("CBOX007") && !b.startsWith("CBOX008") && !b.startsWith("CBOX009") &&
+         !b.startsWith("CBOX010")) ||
         qFromBigEndian<U>(b.constData() + 39) > 96000000)
         return false;
     auto data = b.mid(39);
@@ -350,7 +370,8 @@ bool World::unpack(const QByteArray &b) {
         return false;
     Archive a;
     a.read = true;
-    a.atmosphere = b.startsWith("CBOX009");
+    a.marine = b.startsWith("CBOX010");
+    a.atmosphere = a.marine || b.startsWith("CBOX009");
     a.population = a.atmosphere || b.startsWith("CBOX008");
     a.political = a.population || b.startsWith("CBOX007");
     a.expanded = a.political || b.startsWith("CBOX006");
@@ -366,6 +387,29 @@ bool World::unpack(const QByteArray &b) {
     if (!a.atmosphere && w.weather) {
         w.weatherStart = w.day;
         w.weatherEnd = w.day + 6;
+    }
+    for (auto &l : w.links) {
+        if (l.previous < 0 || l.previous >= int(l.route.size()))
+            return false;
+        if (l.captain)
+            w.aboard.insert(l.captain);
+    }
+    for (auto &f : w.fields)
+        if (f.pos < 0 || f.pos >= w.n * w.n || f.stage < 0 || f.stage > 3 || f.last < 0 || f.last > w.day)
+            return false;
+    for (auto &v : w.fleet) {
+        if ((!v.route.empty() && (v.crew.empty() || (v.kind == Ferry && v.dest < 0))) || v.home < 0 ||
+            v.home >= w.n * w.n)
+            return false;
+        if (v.kind < 0 || v.kind > Settlers || v.town < 0 || v.town >= int(w.towns.size()) || v.dest < -1 ||
+            v.dest >= int(w.towns.size()) || v.step < 0 || v.prev < 0 || v.land < -1 || v.land >= w.n * w.n ||
+            v.fish < 0 || v.fish > 30 || (!v.route.empty() && max(v.step, v.prev) >= int(v.route.size())))
+            return false;
+        for (int p : v.route)
+            if (p < 0 || p >= w.n * w.n)
+                return false;
+        for (int id : v.crew)
+            w.aboard.insert(id);
     }
     w.relight();
     if (!a.modern) {

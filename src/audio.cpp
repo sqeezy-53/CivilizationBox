@@ -56,8 +56,14 @@ void Audio::stream(const std::array<int, 5> &v, int weather, bool water) {
         double env = noise * (water ? .83 : .44) * (.75 + .25 * sin(t * 1.1)) +
                      rain * (.16 * white + .63 * noise) + wind * low * (1.9 + .7 * sin(.73 * t)) +
                      rumble * (low * 5 + .09 * sin(257 * t));
+        env += shore * noise * (.58 + .45 * sin(t * 1.34)) + woods * white * (.025 + .016 * sin(t * 2.7));
+        env += port * noise * .8 * pow(max(0., sin(4.5 * t)), 4) + market * low * (1 + .6 * sin(1130 * t));
+        env +=
+            hammer * .15 * sin(4500 * t) * exp(-32 * fmod(t, .81)) + steps * noise * exp(-19 * fmod(t, .43));
+        env += nightfall * .018 * sin(13100 * t) * pow(max(0., sin(t * 19)), 3);
         if (fmod(t, 13) < .28)
-            env += .07 * sin(6.283185 * (1850 + 800 * fmod(t, 13)) * fmod(t, 13)) * sin(fmod(t, 13) * 11.22);
+            env += (.015 + woods * .08) * (1 - nightfall) *
+                   sin(6.283185 * (1850 + 800 * fmod(t, 13)) * fmod(t, 13)) * sin(fmod(t, 13) * 11.22);
         double fx = left > 0 ? .25 *
                                    sin(6.283185 *
                                        (tone == 1   ? 660
