@@ -1,4 +1,28 @@
+# Сборочные каталоги и бинарные файлы
 build*/
 civilization-box
-screenshots/*
-!screenshots/icon.png
+*.o
+*.obj
+
+# Готовые архивы релизов (публикруются в GitHub Release, а не в git)
+dist/
+
+# Большие видеозаписи не публикуем
+screenshots/**/*.mp4
+
+# Личные сохранения, резервные копии и временные файлы
+*.bak
+*.tmp
+*.temp
+*~
+.#*
+.*.swp
+.DS_Store
+Thumbs.db
+
+# Локальные конфигурации и проекты редакторов
+CMakeUser*
+CMakePresetsUser*
+*.user
+.vscode/
+.idea/
