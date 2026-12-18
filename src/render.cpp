@@ -128,6 +128,8 @@ void Game::render() {
                     g->fillRect(QRectF(pt.x() - z * .5, pt.y() - z * .5, z + .4, z + .4),
                                 Color(230, 242, 255, w.snowDepth(p) * 2));
                 if (z > 9 && t.road == 2) {
+                    if (w.spanAt(p))
+                        continue;
                     bool along = (x > 0 && w.map[p - 1].road) || (x + 1 < w.n && w.map[p + 1].road);
                     g->save();
                     g->translate(pt);
@@ -203,14 +205,33 @@ void Game::render() {
                     }
                 }
                 if (z > 9 && t.road == 1) {
+                    bool stone = w.pavedAt(p);
+                    if (stone) {
+                        g->fillRect(QRectF(pt.x() - .5 * z, pt.y() - .5 * z, z, z), rgb(0x807e79));
+                        for (int j = 0; j < 3; ++j)
+                            for (int i = 0; i < 3; ++i)
+                                g->fillRect(QRectF(pt.x() + z * (i / 3. - .49), pt.y() + z * (j / 3. - .49),
+                                                   .31 * z, .30 * z),
+                                            rgb((h + i + j) % 3 ? 0xb5aa98 : 0xc9beaa));
+                    }
+                    int exits = 0;
                     for (int k = 0; k < 4; k++) {
                         int q = w.offset(p, array<int, 4>{1, -1, 0, 0}[k], array<int, 4>{0, 0, 1, -1}[k]);
                         if (q < 0 || !w.map[q].road)
                             continue;
+                        ++exits;
                         g->fillRect(QRectF(pt.x() + z * (k < 2 ? (k ? -.51 : 0) : -.28),
                                            pt.y() + z * (k >= 2 ? (k == 3 ? -.51 : 0) : -.28), z * .56,
                                            z * .56),
-                                    Color(255, 222, 162, 94));
+                                    Color(255, 222, 162, stone ? 25 : 94));
+                    }
+                    if (exits >= 3 && z > 19 && !w.lampAt(p) && h % 3 == 0) {
+                        g->fillRect(QRectF(pt.x() + .31 * z, pt.y() - .38 * z, .07 * z, .72 * z),
+                                    rgb(0x543728));
+                        g->fillRect(QRectF(pt.x() + .12 * z, pt.y() - .34 * z, .42 * z, .13 * z),
+                                    rgb(0xe4b166));
+                        g->fillRect(QRectF(pt.x() + .22 * z, pt.y() - .18 * z, .36 * z, .08 * z),
+                                    rgb(0x94512c));
                     }
                     if (z > 23) {
                         for (int j : {-1, 1}) {
@@ -350,6 +371,82 @@ void Game::render() {
             if (l.built)
                 vessel(Freighter, l.route, l.previous, l.leg);
         }
+    }
+    // Draw the deck above passing hulls, then carriers and ordinary pedestrians.
+    if (layer == 0 || layer == 10 || layer == 1 || layer == 2 || layer >= 11) {
+        for (auto &b : w.spans) {
+            if (z < 4)
+                continue;
+            for (int j = 1; j <= b.length; ++j) {
+                auto pt = screen(b.bank + j * b.step);
+                if (pt.x() < -z || pt.y() < -z || pt.x() > sw + z || pt.y() > sh + z)
+                    continue;
+                g->save();
+                g->translate(pt);
+                if (b.step == w.n)
+                    g->rotate(90);
+                g->scale(z, z);
+                auto rect = [&](double x, double y, double dx, double dy, int c) {
+                    g->fillRect(QRectF(x, y, dx, dy), rgb(c));
+                };
+                bool pier = j == 1 || j == b.length || j % 3 == 0;
+                if (pier || b.stage < 3) {
+                    g->fillRect(QRectF(-.23, .25, .64, .59), Color(11, 31, 43, 91));
+                    rect(-.24, -.42, .34, 1.02, b.type ? 0x505664 : 0x653c2a);
+                    rect(-.18, -.44, .19, 1, b.type ? 0x949399 : 0xa87243);
+                }
+                if (b.stage >= 2) {
+                    rect(-.51, -.34, 1.02, .76, 0x44333a);
+                    if (b.type && !pier) {
+                        rect(-.5, .4, 1, .08, 0x5c5760);
+                        for (int k : {-1, 1})
+                            rect(k < 0 ? -.5 : .33, .47, .17, .1, 0x666773);
+                    }
+                    for (int k = 0; k < 5; ++k)
+                        rect(-.5 + k * .2, -.31, .19, .64,
+                             b.type ? ((j + k) % 2 ? 0xa9a398 : 0xc5c0af)
+                                    : ((j + k) % 2 ? 0xbb7848 : 0xe1aa67));
+                }
+                if (b.stage == 3)
+                    for (int side : {-1, 1}) {
+                        double y = side * .37;
+                        rect(-.51, y - .05, 1.02, .1, b.type ? 0x505061 : 0x653a2a);
+                        rect(-.51, y - .065, 1.02, .04, b.type == 2 ? 0xffcf70 : 0xefdbaf);
+                        rect(-.44, y - .12, .15, .19, 0x493841);
+                        rect(-.43, y - .13, .12, .08, 0xf6da98);
+                        if (b.type == 2 && pier) {
+                            rect(-.17, y - .18, .25, .31, 0x48475b);
+                            rect(-.14, y - .21, .19, .15, 0xd4cab6);
+                            rect(-.08, y - .16, .07, .07, 0xf5ae45);
+                        }
+                    }
+                g->restore();
+            }
+        }
+        for (auto &l : w.links)
+            if (!l.sea && l.captain) {
+                auto *a = w.person(l.captain);
+                if (!a)
+                    continue;
+                auto p = screen(l.route[clamp(l.previous, 0, int(l.route.size() - 1))]);
+                p += (screen(l.route[l.leg]) - p) * clamp(acc, 0., 1.);
+                if (p.x() < -z || p.y() < -z || p.x() > sw + z || p.y() > sh + z)
+                    continue;
+                stampImage(art.character(*a, l.direction > 0 ? 1 : 3,
+                                         l.leg == l.previous ? 0 : 1 + int(motionTime * 9) % 8),
+                           p, z * .72, .91);
+                auto cart = p + QPointF(-.44 * l.direction * z, 0);
+                g->fillRect(QRectF(cart.x() - .23 * z, cart.y() - .16 * z, .46 * z, .16 * z), rgb(0x744632));
+                for (int k : {-1, 1})
+                    g->fillRect(
+                        QRectF(cart.x() + k * .14 * z - .06 * z, cart.y() - .04 * z, .12 * z, .12 * z),
+                        rgb(0x372933));
+                if (std::any_of(l.cargo.begin(), l.cargo.end(), [](int c) { return c > 0; }))
+                    g->fillRect(QRectF(cart.x() - .18 * z, cart.y() - .35 * z, .36 * z, .19 * z),
+                                rgb(l.cargo[Food]    ? 0xf4c357
+                                    : l.cargo[Stone] ? 0xaaa9ad
+                                                     : 0xc5884c));
+            }
     }
     if (layer == 0 || layer == 10 || layer == 1 || layer == 2 || layer >= 11) {
         if (profiling)
@@ -583,6 +680,25 @@ void Game::render() {
     phenomena();
     banners();
     g->restore();
+    if (page == Play && bridgeTool && !covered(mouse)) {
+        int p = under(mouse);
+        if (p >= 0) {
+            auto b = w.crossing(p);
+            auto a = screen(b.length ? b.bank : p), end = screen(b.length ? b.end() : p);
+            g->setPen(QPen(b.length ? mint() : rgb(0xff7965), max(2., .38 * z), Qt::DashLine));
+            if (b.length) {
+                g->drawLine(a, end);
+                auto m = (a + end) * .5;
+                QRectF label(m.x() - 132, m.y() - z * .6 - 31, 264, 29);
+                box(label);
+                text(label,
+                     num(b.length) + "   ·   " + resource(Wood) + " " + num(b.wood()) + "   " +
+                         resource(Stone) + " " + num(b.stone()),
+                     14, gold());
+            } else
+                g->drawLine(a - QPointF(.38 * z, 0), a + QPointF(.38 * z, 0));
+        }
+    }
     if (page == Play && !covered(mouse) && !w.controlled && tool != Look) {
         int p = under(mouse);
         if (p >= 0) {

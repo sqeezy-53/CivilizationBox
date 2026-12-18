@@ -1,5 +1,7 @@
 #include "world.h"
 void World::work(Person &a, Town &t) {
+    if (a.job == Builder && !a.amount && !spans.empty() && buildSpan(a, t))
+        return;
     if (a.amount) {
         if (a.act != Hauling)
             a.last = -1;
@@ -436,17 +438,11 @@ void World::build(int i) {
     int stone = k == Farm ? 0 : cost / 2;
     if (t.stock[Wood] < cost || t.stock[Stone] < stone || t.labor < cost * 2)
         return;
-    auto route = street(t.pos, p, t.knows(Engineering));
+    auto route = street(t.pos, p, false);
     if (route.empty()) {
         t.site = t.plan = -1;
         return;
     }
-    int bridges = 0;
-    for (int j : route)
-        if (map[j].water() && !map[j].road)
-            bridges++;
-    if (t.stock[Wood] < cost + bridges * 2)
-        return;
     if (day && k == House && t.count >= 12 && !t.homeless && t.frame == 1) {
         bool assigned = false, present = false;
         for (auto &a : people)
@@ -481,15 +477,10 @@ void World::build(int i) {
         auto &u = map[cur];
         if (u.road || u.g == Peak || u.g == Lava)
             continue;
-        if (u.water()) {
-            if (!t.knows(Engineering) || !t.spend(Wood, 2))
-                continue;
-            u.road = 2;
-            t.b[Bridge]++;
-        } else {
-            u.road = 1;
-            t.b[Road]++;
-        }
+        if (u.water())
+            continue;
+        u.road = 1;
+        t.b[Road]++;
         u.plant = 0;
         mark(cur);
     }
@@ -675,7 +666,13 @@ void World::settle(int i) {
 }
 void World::sail(Link &l) {
     l.previous = l.leg;
-    if (!l.sea || l.route.size() < 2 || !rules[Trade] || l.relation < 0)
+    if (!l.sea && (!rules[Trade] || l.relation < 0 || status(towns[l.a].realm, towns[l.b].realm) == AtWar)) {
+        if (l.captain || !l.docked() ||
+            std::any_of(l.cargo.begin(), l.cargo.end(), [](int c) { return c > 0; }))
+            releaseCargo(l);
+        return;
+    }
+    if (l.route.size() < 2 || !rules[Trade] || l.relation < 0)
         return;
     auto &from = towns[l.direction > 0 ? l.a : l.b];
     auto &to = towns[l.direction > 0 ? l.b : l.a];
@@ -684,12 +681,12 @@ void World::sail(Link &l) {
     // A ship waits at its berth for the seasonal market.
     if (l.docked() && day % 12 != 1)
         return;
-    if (l.built && (!from.b[Port] || !to.b[Port]))
+    if (l.sea && l.built && (!from.b[Port] || !to.b[Port]))
         return;
-    if (from.b[Port] && to.b[Port]) {
+    if (!l.sea || (from.b[Port] && to.b[Port])) {
         if (l.docked() && !l.captain && std::all_of(l.cargo.begin(), l.cargo.end(), [](int c) { return !c; }))
             return;
-        if (!l.built) {
+        if (l.sea && !l.built) {
             if (from.stock[Wood] < 10 || from.stock[Tools] < 1)
                 return;
             from.spend(Wood, 10);
@@ -697,26 +694,39 @@ void World::sail(Link &l) {
             l.built = 1;
         }
         if (!l.captain) {
-            for (auto &a : people)
-                if (a.town == (l.direction > 0 ? l.a : l.b) && a.job != Child && a.job != King && !a.amount &&
-                    !onDuty(a.id) && !aboard.contains(a.id) && a.id != controlled) {
-                    l.captain = a.id;
-                    aboard.insert(a.id);
-                    a.inside = a.commute = 0;
-                    a.goal = -1;
-                    break;
+            Person *driver = nullptr;
+            int best = INT_MAX;
+            for (auto &a : people) {
+                if (a.town != (l.direction > 0 ? l.a : l.b) || a.job == Child || a.job == King || a.amount ||
+                    onDuty(a.id) || aboard.contains(a.id) || a.id == controlled || a.id == from.leader)
+                    continue;
+                if (!l.sea && (a.inside || a.commute || (a.job == Builder && a.act == Hauling)))
+                    continue;
+                int score = dist(a.pos, l.route[l.leg]) + (a.job == Trader ? 0 : 24) + (a.inside ? 12 : 0);
+                if (score < best) {
+                    driver = &a;
+                    best = score;
                 }
-            if (!l.captain)
+                if (!score)
+                    break;
+            }
+            if (!driver)
                 return;
+            l.captain = driver->id;
+            aboard.insert(driver->id);
+            driver->inside = driver->commute = driver->taskEnd = 0;
+            driver->goal = -1;
+            driver->act = Hauling;
         }
     }
-    int pace = from.knows(Transit) ? 3 : 2;
+    int pace =
+        l.sea ? (from.knows(Transit) ? 3 : 2) : (1 + int(from.knows(Transit)) + int(pavedAt(l.route[l.leg])));
     if (weather == 4 || weather == Thunderstorm)
         pace = 1;
     for (int i = 0; i < pace; i++) {
         int next = l.leg + l.direction;
-        if (next < 0 || next >= int(l.route.size()) ||
-            (l.built && next && next + 1 < int(l.route.size()) && !map[l.route[next]].water()))
+        if (next < 0 || next >= int(l.route.size()) || (!l.sea && !map[l.route[next]].walk()) ||
+            (l.sea && l.built && next && next + 1 < int(l.route.size()) && !navigable(l.route[next])))
             break;
         l.leg = next;
     }
@@ -781,6 +791,18 @@ void World::trade(Link &l) {
         return;
     int q = 2 + a.b[Market] + b.b[Market] + a.knows(Transit) * 3 + a.knows(Commerce) + b.knows(Commerce) +
             (a.custom == 0 || b.custom == 0);
+    if (!l.sea && l.route.size() > 1 && l.docked() && !l.captain &&
+        std::all_of(l.cargo.begin(), l.cargo.end(), [](int c) { return !c; })) {
+        for (int k = 0; k < Resources; k++) {
+            int diff = a.stock[k] - b.stock[k];
+            if (abs(diff) < q * 3 ||
+                (k == Food && (diff > 0 ? a : b).stock[k] < (diff > 0 ? a : b).count * 2))
+                continue;
+            l.direction = diff > 0 ? 1 : -1;
+            l.previous = l.leg = diff > 0 ? 0 : int(l.route.size()) - 1;
+            break;
+        }
+    }
     for (int k = 0; k < Resources; k++) {
         int delta = a.stock[k] - b.stock[k];
         if (abs(delta) < q * 3)
@@ -789,13 +811,13 @@ void World::trade(Link &l) {
         auto &to = delta > 0 ? b : a;
         if (k == Food && from.stock[k] < from.count * 2)
             continue;
-        if (l.sea) {
+        if (l.sea || l.route.size() >= 2) {
             if (!l.docked() || (delta > 0) != (l.direction > 0) || l.cargo[k])
                 continue;
-            int room = 96;
+            int room = l.sea ? 96 : 32;
             for (int carried : l.cargo)
                 room -= carried;
-            int shipment = min({q * 4, abs(delta) / 2, max(0, room)});
+            int shipment = min({q * (l.sea ? 4 : 1), abs(delta) / 2, max(0, room)});
             if (k == Food)
                 shipment = min(shipment, from.stock[k] - from.count);
             from.stock[k] -= shipment;
@@ -919,7 +941,7 @@ void World::politics() {
             continue;
         auto &b = towns[best];
         Link l{i, best, 0, 0, false, {}};
-        l.route = path(t.pos, b.pos);
+        l.route = path(t.pos, b.pos, false, 24000, true);
         if (l.route.empty() && t.b[Port] && b.b[Port]) {
             int x = t.pos, y = b.pos;
             for (auto &h : t.houses)

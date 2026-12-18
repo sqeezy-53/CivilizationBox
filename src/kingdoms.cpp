@@ -342,6 +342,8 @@ void World::travel(Person &a, int key) {
                     break;
                 }
         }
+        if (!map[p].walk() && !map[p].water())
+            p = a.pos;
         a.pos = p;
         a.act = f == 0 ? Resting : Seeking;
         a.goal = to;

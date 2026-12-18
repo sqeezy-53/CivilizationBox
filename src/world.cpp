@@ -352,29 +352,44 @@ int World::walk(int p, int dest, bool wet) {
 vector<int> World::path(int a, int b, bool sea, int limit, bool pedestrian) const {
     if (a < 0 || b < 0 || a >= n * n || b >= n * n)
         return {};
-    QHash<int, int> prev;
-    prev.insert(a, -1);
-    vector<int> queue{a};
+    // Visit stamps avoid hashing every neighbour and clearing the world for each query.
+    static thread_local vector<int> prev, queue;
+    static thread_local vector<U> seen;
+    static thread_local U generation = 0;
+    if (++generation == 0) {
+        seen.clear();
+        ++generation;
+    }
+    if (seen.size() < map.size()) {
+        seen.resize(map.size());
+        prev.resize(map.size());
+    }
+    seen[a] = generation;
+    prev[a] = -1;
+    queue.clear();
+    queue.push_back(a);
     for (size_t i = 0; i < queue.size() && int(i) < limit; i++) {
         int p = queue[i];
         if (p == b) {
             vector<int> v;
             while (p != -1) {
                 v.push_back(p);
-                p = prev.value(p);
+                p = prev[p];
             }
             std::reverse(v.begin(), v.end());
             return v;
         }
         for (int d : {1, -1, n, -n}) {
             int j = p + d;
-            if (j < 0 || j >= n * n || dist(p, j) > 1 || prev.contains(j))
+            if (j < 0 || j >= n * n || seen[j] == generation || (d == 1 && j % n == 0) ||
+                (d == -1 && p % n == 0))
                 continue;
             if (pedestrian && !map[j].walk())
                 continue;
-            if (j != b && !(sea ? map[j].water() : map[j].land()))
+            if (j != b && !(sea ? navigable(j) : map[j].land()))
                 continue;
-            prev.insert(j, p);
+            seen[j] = generation;
+            prev[j] = p;
             queue.push_back(j);
         }
     }

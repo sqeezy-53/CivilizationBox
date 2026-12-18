@@ -26,6 +26,101 @@ int diagnostics(Game &a, QString dir) {
         if (!pass)
             exit(4);
     };
+    if (qEnvironmentVariableIsSet("CBOX_ROAD_CHECK")) {
+        Config cfg;
+        cfg.size = 128;
+        cfg.preset = 10;
+        World world;
+        world.generate(cfg);
+        world.beasts.clear();
+        for (int p = 0; p < 128 * 128; p++) {
+            auto &t = world.map[p];
+            t = Tile{};
+            t.g = p % 128 >= 60 && p % 128 < 65 ? River : Plain;
+            t.h = 50;
+            t.f = 85;
+            t.m = 52;
+            t.t = 55;
+        }
+        world.found(world.at(54, 64), 0, 40);
+        world.found(world.at(70, 64), 1, 40);
+        for (auto &t : world.towns) {
+            t.tech = (1 << Masonry) | (1 << Engineering);
+            t.stock[Wood] = 150;
+            t.stock[Stone] = 150;
+            t.stock[Food] = 500;
+            t.labor = 90;
+        }
+        a.start(std::move(world));
+        a.rate = 0;
+        paint();
+        a.focus(a.w.at(62, 64), 44);
+        a.zoom = a.target;
+        QTest::keyClick(&a, Qt::Key_B);
+        a.mouse = {a.sw / 2, a.sh / 2};
+        shot("proposal");
+        click(a.sw / 2, a.sh / 2);
+        check(a.w.spans.size() == 1, "bridge tool");
+        for (int i = 0; i < 60 && a.w.spans.front().stage < 3; ++i)
+            a.w.tick();
+        check(a.w.spans.front().stage == 3, "bridge built");
+        a.inspect = Nothing;
+        a.toast.clear();
+        shot("bridge");
+        for (int r : {8, 1, 2, 3, 4, 5, 6, 7, 0}) {
+            a.speed(r);
+            int start = a.w.day;
+            a.acc = 0;
+            for (int j = 0; j < 100; ++j)
+                a.step(.05);
+            check(a.w.day - start == int(speeds[r] * 4), "calendar speed");
+        }
+        if (!qEnvironmentVariableIsSet("CBOX_RATE_CHECK"))
+            return 0;
+        a.resize(3440, 1440);
+        cfg.size = 512;
+        World load;
+        load.generate(cfg);
+        load.cap = 25000;
+        load.rules[Ageing] = load.rules[Hunger] = load.rules[Birth] = false;
+        for (int y = 26; y < 500 && load.people.size() < 25000; y += 42)
+            for (int x = 26; x < 500 && load.people.size() < 25000; x += 42)
+                load.found(load.at(x, y), (x + y) % 4, min(200, 25000 - int(load.people.size())));
+        for (int j = 0; j < 20; ++j)
+            load.tick();
+        a.start(std::move(load));
+        a.focus(a.w.at(236, 236), 11);
+        a.zoom = a.target;
+        paint();
+        QTest::keyClick(&a, Qt::Key_F3);
+        check(a.monitor && a.w.people.size() == 25000, "F3 load");
+        std::cout << "viewport " << a.width() << "x" << a.height() << std::endl;
+        for (int r : {4, 5, 6, 7}) {
+            a.focus(a.w.at(236,236),11);
+            a.speed(r);
+            a.acc = 0;
+            int day = a.w.day, frames = a.paints;
+            QElapsedTimer elapsed;
+            elapsed.start();
+            double prev = 0, x = a.cx;
+            a.held.insert(Qt::Key_Right);
+            while (a.w.day-day < int(speeds[r]*ticksPerSecond*2) && elapsed.elapsed()<3000) {
+                double now = elapsed.nsecsElapsed() * 1.e-9;
+                a.step(min(.12, now - prev));
+                prev = now;
+                paint();
+                if (elapsed.elapsed() < int(prev * 1000) + 16)
+                    QTest::qWait(1);
+            }
+            a.held.clear();
+            double seconds = elapsed.nsecsElapsed() * 1.e-9;
+            std::cout << speeds[r] << "x measured " << (a.w.day - day) / seconds / ticksPerSecond
+                      << "x paints/s " << (a.paints - frames) / seconds << std::endl;
+            check(a.cx > x && a.w.day > day && a.paints > frames, "camera and clock");
+        }
+        shot("F3");
+        return 0;
+    }
     if (qEnvironmentVariableIsSet("CBOX_SEA_CHECK")) {
         if (QGuiApplication::platformName() != "offscreen" &&
             !QCoreApplication::arguments().contains("--no-audio"))

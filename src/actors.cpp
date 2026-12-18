@@ -5,7 +5,7 @@ QPointF Game::residentPoint(const Person &a) const {
     bool manual = a.id == w.controlled && controlPrev >= 0 && clock - controlTime < .11;
     int p = manual ? controlPrev : a.id == w.controlled ? a.pos : a.prev;
     double f = manual ? clamp((clock - controlTime) / .11, 0., 1.) : clamp(acc, 0., 1.);
-    bool moving = w.dist(p, a.pos) == 1;
+    bool moving = w.dist(p, a.pos) == 1 || (w.dist(p, a.pos) == 2 && w.pavedAt(p) && w.pavedAt(a.pos));
     auto pt = moving ? screen(p) * (1 - f) + screen(a.pos) * f : screen(a.pos);
     auto h = hash32(a.id);
     return pt + QPointF((int(h % 19) - 9) * .022 * zoom, (int(h / 19 % 13) - 6) * .022 * zoom);
@@ -211,7 +211,8 @@ void Game::actors() {
     QSet<int> active;
     if (z > 2)
         for (auto &a : w.people) {
-            if (a.inside || w.aboard.contains(a.id))
+            if (a.inside || abs(a.pos % w.n - cx) > sw / (2 * z) + 5 ||
+                abs(a.pos / w.n - cy) > sh / (2 * z) + 5 || w.aboard.contains(a.id))
                 continue;
             if (w.onDuty(a.id))
                 continue;
@@ -311,7 +312,8 @@ void Game::actors() {
         if (manual)
             from = controlPrev;
         int dx = a.pos % w.n - from % w.n, dy = a.pos / w.n - from / w.n;
-        bool moving = (dx || dy) && abs(dx) <= 1 && abs(dy) <= 1;
+        bool moving =
+            (dx || dy) && ((abs(dx) <= 1 && abs(dy) <= 1) || (abs(dx) + abs(dy) == 2 && w.pavedAt(a.pos)));
         int face = facing.value(a.id, 0);
         if (moving) {
             face = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2;
@@ -355,6 +357,10 @@ void Game::actors() {
             else if (a.act == Working && a.taskEnd > w.day && a.goal >= 0)
                 b.ry() += s * .047 * sin(motionTime * 8. + a.id);
         }
+        if (z > 10 && a.job == Builder && a.act == Hauling && !a.amount) {
+            g->fillRect(QRectF(b.x() - .54 * s, b.y() - .67 * s, .43 * s, .49 * s), rgb(0x784431));
+            g->fillRect(QRectF(b.x() - .54 * s, b.y() - .59 * s, .43 * s, .10 * s), rgb(0xe5ab60));
+        }
         if (z > 9)
             stamp(art.character(a, face, pose), b, s, .91);
         else
@@ -363,7 +369,8 @@ void Game::actors() {
 
             if (a.town >= 0 && a.act == Working && a.goal >= 0 && a.taskEnd > w.day &&
                 w.dist(a.pos, a.goal) <= 1 &&
-                (a.job != Builder || a.goal == w.towns[a.town].site || a.goal == w.lampTask(a.town)) &&
+                (a.job != Builder || a.goal == w.towns[a.town].site || a.goal == w.lampTask(a.town) ||
+                 std::any_of(w.spans.begin(), w.spans.end(), [&](auto &b) { return b.carrier == a.id; })) &&
                 (a.job != Fisher || w.map[a.goal].road == 3) && (a.job != Logger || w.map[a.goal].tree()) &&
                 (a.job != Miner || w.map[a.goal].qty || w.map[a.goal].h > 53)) {
                 g->save();

@@ -183,7 +183,7 @@ void World::impact(const Hazard &h) {
                 continue;
             Tile old = u;
             if (!dry && !frost) {
-                if (u.road == 1 || u.road == 2) {
+                if (u.road == 1 || (u.road == 2 && !spanAt(p))) {
                     int city = near(p, 32);
                     if (city >= 0) {
                         auto &count = towns[city].b[u.road == 1 ? Road : Bridge];
@@ -191,6 +191,8 @@ void World::impact(const Hazard &h) {
                     }
                 }
                 ruined.insert(p);
+                if (!paved.empty())
+                    paved[p] = 0;
                 u.road = 0;
                 u.plant = 0;
                 u.f = 5;
@@ -341,15 +343,16 @@ void World::impact(const Hazard &h) {
         assignBuildings();
     if (!ruined.empty() || killed) {
         ++revision;
-        std::erase_if(links, [&](auto &l) {
-            if (!towns[l.a].count || !towns[l.b].count)
-                return true;
-            if (l.sea && (!towns[l.a].b[Port] || !towns[l.b].b[Port]))
-                return true;
+        checkSpans();
+        std::erase_if(links, [&](Link &l) {
+            bool closed = !towns[l.a].count || !towns[l.b].count ||
+                          (l.sea && (!towns[l.a].b[Port] || !towns[l.b].b[Port]));
             for (int p : l.route)
-                if (l.sea ? !map[p].water() : !map[p].land())
-                    return true;
-            return false;
+                if (l.sea ? (p != l.route.front() && p != l.route.back() && !navigable(p)) : !map[p].land())
+                    closed = true;
+            if (closed)
+                releaseCargo(l);
+            return closed;
         });
     }
     // Existing event payload: 4 bits for the tool, 15 for residents, 12 for buildings.

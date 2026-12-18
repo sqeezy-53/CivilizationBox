@@ -240,7 +240,31 @@ void Game::step(double dt) {
     cx = clamp(cx + (anchorX - sw / 2) * (1 / z - 1 / zoom), 0., double(w.n));
     cy = clamp(cy + (anchorY - sh / 2) * (1 / z - 1 / zoom), 0., double(w.n));
     camera(dt);
-    if (following) {
+    if (following && inspect == Ship) {
+        int p = -1, prev = -1;
+        if (sub <= -2) {
+            for (auto &v : w.fleet)
+                if (v.town == selected && v.kind == -2 - sub && !v.route.empty()) {
+                    p = v.route[v.step];
+                    prev = v.route[v.prev];
+                    break;
+                }
+        } else
+            for (auto &l : w.links)
+                if (l.a == selected && l.b == sub) {
+                    p = l.route[l.leg];
+                    prev = l.route[clamp(l.previous, 0, int(l.route.size() - 1))];
+                    break;
+                }
+        if (p < 0)
+            following = false;
+        else {
+            double f = clamp(acc, 0., 1.);
+            auto point = screen(prev) * (1 - f) + screen(p) * f;
+            cx += (point.x() - sw / 2) / zoom * min(1., dt * 10);
+            cy += (point.y() - sh / 2) / zoom * min(1., dt * 10);
+        }
+    } else if (following) {
         auto *a = w.person(selected);
         if (a) {
             auto position = residentPoint(*a);
@@ -279,8 +303,12 @@ void Game::step(double dt) {
         }
         if (int(w.log.size()) > last && w.log.back().kind == Monument)
             sound(3);
-        if (tm.elapsed() >= 10)
+        if (tm.elapsed() >= min(10, max(3, 500 / opt.fps)))
             break;
+    }
+    if (monitor && count) {
+        sampleTicks += min(count, 32);
+        sampleMs += tm.nsecsElapsed() * 1e-6;
     }
     if (acc > 32)
         acc = 32;

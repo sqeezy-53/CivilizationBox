@@ -85,6 +85,40 @@ void Game::paintEvent(QPaintEvent *) {
         if (profiling)
             hudTime.start();
         hud();
+        if (monitor) {
+            if (!sampleTime.isValid())
+                sampleTime.start();
+            ++sampleFrames;
+            double seconds = sampleTime.elapsed() * .001;
+            if (seconds >= .75) {
+                int houses = 0, ships = w.fleet.size();
+                for (auto &t : w.towns)
+                    houses += t.houses.size();
+                for (auto &l : w.links)
+                    ships += l.sea && l.built;
+                double tps = sampleTicks / seconds;
+                performance = QString("%1 FPS   %2 ms    %3 ms/tick\n%4 TPS    %5× → %6×\n")
+                                  .arg(sampleFrames / seconds, 0, 'f', 1)
+                                  .arg(seconds * 1000 / sampleFrames, 0, 'f', 1)
+                                  .arg(sampleMs / max(1, sampleTicks), 0, 'f', 2)
+                                  .arg(tps, 0, 'f', 1)
+                                  .arg(speeds[rate])
+                                  .arg(tps / ticksPerSecond, 0, 'f', 2) +
+                              tr2("Жители %1    Животные %2\nЗдания %3    Суда %4",
+                                  "People %1    Animals %2\nBuildings %3    Ships %4")
+                                  .arg(w.people.size())
+                                  .arg(w.beasts.size())
+                                  .arg(houses)
+                                  .arg(ships);
+                sampleTime.restart();
+                sampleTicks = sampleFrames = 0;
+                sampleMs = 0;
+            }
+            QRectF r(16, 174, 278, 98);
+            box(r, Color(10, 24, 39, 232), 7, mint());
+            text(r.adjusted(12, 4, -6, -4), performance.isEmpty() ? QString("F3 …") : performance, 14, mint(),
+                 Qt::AlignLeft | Qt::AlignVCenter, false, true);
+        }
         if (profiling)
             costs[4] += hudTime.nsecsElapsed();
     } else {
@@ -208,6 +242,9 @@ void Game::hud() {
             {15, 85, 190, 36}, tr2("♛  Дипломатия  ·  F4", "♛  Diplomacy  ·  F4"),
             [this] { setPage(Council); }, false, "", 15);
     if (!compact) {
+        btn(
+            {15, 126, 190, 33}, tr2("Мост  ·  B", "Bridge  ·  B"), [this] { toggleBridge(); }, bridgeTool,
+            tr2("Проект переправы", "Plan a crossing"), 15);
         QElapsedTimer miniTime;
         if (profiling)
             miniTime.start();

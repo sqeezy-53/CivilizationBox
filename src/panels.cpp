@@ -953,7 +953,19 @@ void Game::inspector() {
     }
     if (inspect == Cell) {
         auto &t = w.map[selected];
-        if (auto l = w.lampAt(selected)) {
+        if (auto *b = w.spanAt(selected)) {
+            head2(b->type == 0   ? tr2("Деревянный мост", "Timber bridge")
+                  : b->type == 1 ? tr2("Каменный мост", "Stone bridge")
+                                 : tr2("Островной мост", "Island bridge"),
+                  nullptr);
+            row(tr2("Длина", "Length"), num(b->length));
+            row(tr2("Стадия", "Stage"), num(b->stage) + " / 3");
+            row(resource(Wood), num(b->wood()));
+            row(resource(Stone), num(b->stone()));
+            if (b->carrier)
+                human(b->carrier, tr2("Строитель", "Builder"));
+            cityLink(b->town);
+        } else if (auto l = w.lampAt(selected)) {
             head2(tr2("Фонарь", "Street lamp"), &art.post[l->state + 1]);
             row(tr2("Состояние", "Status"), l->state < 0 ? tr2("Повреждён", "Damaged")
                                             : !l->state  ? tr2("План", "Planned")
@@ -1000,31 +1012,78 @@ void Game::inspector() {
             head2(tr2("Жизнь окончена", "Life ended"));
     }
     if (inspect == Ship) {
-        head2(tr2("Торговый корабль", "Merchant ship"), &art.boats[Freighter]);
-        auto it = std::find_if(w.links.begin(), w.links.end(),
-                               [this](auto &l) { return l.a == selected && l.b == sub && l.sea; });
-        if (it == w.links.end())
-            titleRow(tr2("Маршрут закрыт", "Route closed"));
-        else {
-            auto &l = *it;
-            row(tr2("Откуда", "Origin"), w.towns[l.direction > 0 ? l.a : l.b].name);
-            row(tr2("Куда", "Destination"), w.towns[l.direction > 0 ? l.b : l.a].name);
-            row(tr2("Путь", "Distance"), num(l.direction > 0 ? l.leg : int(l.route.size()) - 1 - l.leg) +
-                                             " / " + num(l.route.size() - 1));
-            row(tr2("Доставлено", "Delivered"), num(l.moved));
-            if (auto *captain = w.person(l.captain))
-                human(captain->id, tr2("Капитан", "Captain"));
-            titleRow(tr2("Груз", "Cargo"));
-            int total = 0;
-            for (int j = 0; j < Resources; j++)
-                if (l.cargo[j]) {
-                    row(resource(j), num(l.cargo[j]));
-                    total += l.cargo[j];
+        auto track = [&] {
+            link(
+                tr2("Следовать камерой", "Follow camera"),
+                [this] {
+                    following = !following;
+                    cinema = false;
+                    watchWar = -1;
+                },
+                following);
+        };
+        if (sub <= -2) {
+            auto v = std::find_if(w.fleet.begin(), w.fleet.end(),
+                                  [&](auto &v) { return v.town == selected && v.kind == -2 - sub; });
+            if (v == w.fleet.end())
+                titleRow(tr2("Судно недоступно", "Vessel unavailable"));
+            else {
+                head2(array<QString, 4>{tr2("Рыбацкая лодка", "Fishing boat"), tr2("Паром", "Ferry"),
+                                        tr2("Разведка", "Survey"), tr2("Переселенцы", "Settlers")}[v->kind],
+                      &art.boats[v->kind]);
+                row(tr2("Порт", "Port"), w.towns[v->town].name);
+                if (v->route.empty())
+                    titleRow(tr2("У причала", "Docked"));
+                else {
+                    if (v->dest >= 0)
+                        row(tr2("Назначение", "Destination"), w.towns[v->dest].name);
+                    else {
+                        int p = v->kind == Settlers ? v->route.back() : v->route[v->route.size() / 2];
+                        row(tr2("Цель", "Target"), num(p % w.n) + " · " + num(p / w.n));
+                    }
+                    row(tr2("Путь", "Distance"), num(v->step) + " / " + num(v->route.size() - 1));
+                    track();
+                    for (int id : v->crew)
+                        human(id, id == v->crew.front() ? tr2("Капитан", "Captain")
+                                                        : tr2("Пассажир", "Passenger"));
+                    if (v->kind == Skiff)
+                        row(resource(Fish), num(v->fish));
+                    if (v->kind == Settlers) {
+                        row(resource(Food), "45");
+                        row(resource(Wood), "20");
+                        row(resource(Stone), "10");
+                    }
                 }
-            if (!total)
-                titleRow(tr2("Трюм пуст", "Empty hold"));
-            cityLink(l.a);
-            cityLink(l.b);
+            }
+        } else {
+            auto it = std::find_if(w.links.begin(), w.links.end(),
+                                   [this](auto &l) { return l.a == selected && l.b == sub; });
+            if (it == w.links.end())
+                titleRow(tr2("Маршрут закрыт", "Route closed"));
+            else {
+                auto &l = *it;
+                head2(l.sea ? tr2("Торговый корабль", "Merchant ship") : tr2("Караван", "Caravan"),
+                      l.sea ? &art.boats[Freighter] : nullptr);
+                track();
+                row(tr2("Откуда", "Origin"), w.towns[l.direction > 0 ? l.a : l.b].name);
+                row(tr2("Куда", "Destination"), w.towns[l.direction > 0 ? l.b : l.a].name);
+                row(tr2("Путь", "Distance"), num(l.direction > 0 ? l.leg : int(l.route.size()) - 1 - l.leg) +
+                                                 " / " + num(l.route.size() - 1));
+                row(tr2("Доставлено", "Delivered"), num(l.moved));
+                if (auto *captain = w.person(l.captain))
+                    human(captain->id, tr2("Капитан", "Captain"));
+                titleRow(tr2("Груз", "Cargo"));
+                int total = 0;
+                for (int j = 0; j < Resources; j++)
+                    if (l.cargo[j]) {
+                        row(resource(j), num(l.cargo[j]));
+                        total += l.cargo[j];
+                    }
+                if (!total)
+                    titleRow(tr2("Трюм пуст", "Empty hold"));
+                cityLink(l.a);
+                cityLink(l.b);
+            }
         }
     }
     if (inspect >= City) {

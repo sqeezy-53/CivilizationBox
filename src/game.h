@@ -132,6 +132,12 @@ struct Game : QWidget {
     array<qint64, 6> costs{};
     int areaSeason = -1, areaRevision = -1;
     vector<int> acres;
+    bool bridgeTool = false, monitor = false;
+    QElapsedTimer sampleTime;
+    int sampleFrames = 0, sampleTicks = 0;
+    double sampleMs = 0;
+    QString performance;
+    void toggleBridge();
     int paints = 0;
     int ranking = 0;
     int page = Menu, back = Menu, inspect = Nothing, selected = -1, sub = -1, tab = 0, tool = Look,

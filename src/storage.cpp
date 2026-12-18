@@ -4,6 +4,7 @@ namespace {
 struct Archive {
     QByteArray buf;
     qsizetype pos = 0;
+    bool transport = true;
     bool marine = true;
     bool atmosphere = true;
     bool population = true;
@@ -172,6 +173,10 @@ struct Archive {
                         list(w.lamps, 65536);
                         list(w.snow, 65536);
                         if (marine) {
+                            if (transport) {
+                                list(w.spans, 4096);
+                                list(w.paved, 2048 * 2048);
+                            }
                             list(w.fields, 65536);
                             for (auto &l : w.links)
                                 fields(l.captain, l.built, l.previous);
@@ -214,6 +219,21 @@ bool World::valid() const {
         climate > 100 || next < 1 || next > 1000000000)
         return false;
     auto coord = [&](int p) { return p >= 0 && p < n * n; };
+    if (!paved.empty() && paved.size() != map.size())
+        return false;
+    QSet<int> occupiedSpans;
+    for (auto &b : spans) {
+        if (!coord(b.bank) || (b.step != 1 && b.step != n) || b.town < 0 || b.town >= int(towns.size()) ||
+            b.length < 1 || b.length > 16 || !coord(b.end()) || dist(b.bank, b.end()) != b.length + 1 ||
+            b.type < 0 || b.type > 2 || b.stage < 0 || b.stage > 3 || b.paid < 0 || b.paid > 1 ||
+            b.carrier < 0 || b.carrier >= next || b.length > array<int, 3>{3, 7, 16}[b.type])
+            return false;
+        for (int p = b.bank + b.step; p < b.end(); p += b.step) {
+            if (occupiedSpans.contains(p))
+                return false;
+            occupiedSpans.insert(p);
+        }
+    }
     auto town = [&](int i) { return i >= 0 && i < int(towns.size()); };
     for (auto &t : towns)
         if (t.tint < -1 || t.tint > 11 || t.crest < 0 || t.crest > 3 || t.recovery < 0 ||
@@ -355,14 +375,14 @@ QByteArray World::pack() const {
     if (!a.ok)
         return {};
     auto data = qCompress(a.buf, 2);
-    return "CBOX010" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
+    return "CBOX011" + QCryptographicHash::hash(data, QCryptographicHash::Sha256) + data;
 }
 bool World::unpack(const QByteArray &b) {
     if (b.size() < 44 || b.size() > 96000000 ||
         (!b.startsWith("CBOX001") && !b.startsWith("CBOX002") && !b.startsWith("CBOX003") &&
          !b.startsWith("CBOX004") && !b.startsWith("CBOX005") && !b.startsWith("CBOX006") &&
          !b.startsWith("CBOX007") && !b.startsWith("CBOX008") && !b.startsWith("CBOX009") &&
-         !b.startsWith("CBOX010")) ||
+         !b.startsWith("CBOX010") && !b.startsWith("CBOX011")) ||
         qFromBigEndian<U>(b.constData() + 39) > 96000000)
         return false;
     auto data = b.mid(39);
@@ -370,7 +390,8 @@ bool World::unpack(const QByteArray &b) {
         return false;
     Archive a;
     a.read = true;
-    a.marine = b.startsWith("CBOX010");
+    a.transport = b.startsWith("CBOX011");
+    a.marine = a.transport || b.startsWith("CBOX010");
     a.atmosphere = a.marine || b.startsWith("CBOX009");
     a.population = a.atmosphere || b.startsWith("CBOX008");
     a.political = a.population || b.startsWith("CBOX007");

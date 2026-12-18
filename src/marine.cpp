@@ -19,7 +19,7 @@ static vector<int> shoreline(World &w, int port, bool fishing, int &landing) {
             int q = p + d;
             if (q < 0 || q >= w.n * w.n || w.dist(q, p) > 1 || prev.contains(q))
                 continue;
-            if (w.map[q].water()) {
+            if (w.navigable(q)) {
                 prev.insert(q, p);
                 queue.push_back(q);
             } else if (!fishing && k > 0 && w.map[q].walk() && !w.map[q].road && w.dist(q, port) > 16 &&
@@ -48,18 +48,7 @@ void World::seafaring() {
     for (auto &f : fields)
         if (f.stage == 2 && day - f.last >= 3 && localTemp(f.pos) > 0)
             f.stage = 3;
-    for (int id : aboard)
-        if (auto *a = person(id); a && a->town >= 0 && !map[a->pos].land()) {
-            bool found = false;
-            for (auto &l : links)
-                if (l.captain == id)
-                    found = true;
-            for (auto &v : fleet)
-                if (std::find(v.crew.begin(), v.crew.end(), id) != v.crew.end())
-                    found = true;
-            if (!found)
-                a->pos = a->prev = arrival(towns[a->town].pos, id, 3);
-        }
+    auto previous = std::move(aboard);
     aboard.clear();
     for (auto &l : links)
         if (l.captain) {
@@ -71,6 +60,10 @@ void World::seafaring() {
     for (auto &v : fleet)
         for (int id : v.crew)
             aboard.insert(id);
+    for (int id : previous)
+        if (!aboard.contains(id))
+            if (auto *a = person(id); a && a->town >= 0 && !map[a->pos].land())
+                a->pos = a->prev = arrival(towns[a->town].pos, id, 3);
     int size = towns.size();
     if (day % 12 == 3) {
         for (int i = 0; i < size; i++) {
@@ -128,17 +121,22 @@ void World::seafaring() {
             if (v.kind == Ferry) {
                 if (!rules[Migration] || t.count < 15)
                     continue;
+                int demand = 0;
                 for (auto &l : links)
                     if (l.sea && l.relation >= 0 && (l.a == i || l.b == i)) {
                         int j = l.a == i ? l.b : l.a;
                         if (!towns[j].count || towns[j].beds() <= towns[j].count ||
                             status(t.realm, towns[j].realm) == AtWar)
                             continue;
+                        int score = 100 * min(5, towns[j].beds() - towns[j].count) + l.relation -
+                                    int(l.route.size()) / 4;
+                        if (score <= demand)
+                            continue;
+                        demand = score;
                         v.dest = j;
                         v.route = l.route;
                         if (i == l.b)
                             std::reverse(v.route.begin(), v.route.end());
-                        break;
                     }
             } else if (v.kind == Settlers) {
                 if (t.count < 36 || t.stock[Food] < 90 || t.stock[Wood] < 28 || t.stock[Stone] < 12 ||
@@ -204,7 +202,7 @@ void World::seafaring() {
         bool abort = !t.count || !t.b[Port] || !person(v.crew.front());
         for (int j = 0; j < pace && !abort && v.step + 1 < int(v.route.size()); j++) {
             int p = v.route[v.step + 1];
-            if (v.step + 2 < int(v.route.size()) && !map[p].water() &&
+            if (v.step + 2 < int(v.route.size()) && !navigable(p) &&
                 !(v.kind == Ferry && v.step + 1 == int(v.route.size() / 2))) {
                 abort = true;
                 break;

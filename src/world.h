@@ -331,7 +331,27 @@ struct Voyage {
 struct FieldCycle {
     int pos, stage, last;
 };
+struct Crossing {
+    int town = -1, bank = -1, step = 1, length = 0, type = 0, stage = 0, carrier = 0, paid = 0;
+    int end() const { return bank + step * (length + 1); }
+    int wood() const { return length * (type == 1 ? 1 : 2); }
+    int stone() const { return length * type; }
+    bool contains(int p) const { return p > bank && p < end() && (p - bank) % step == 0; }
+};
 struct World {
+    vector<Crossing> spans;
+    vector<u8> paved;
+    vector<int> lookup;
+    Crossing crossing(int p, int town = -1) const;
+    const Crossing *spanAt(int p) const;
+    bool navigable(int p) const;
+    bool buildSpan(Person &a, Town &t);
+    void transport();
+    void checkSpans();
+    void releaseCargo(Link &l);
+    void reconnect();
+    bool pavedAt(int p) const { return !paved.empty() && paved[p] && map[p].road == 1; }
+
     vector<Voyage> fleet;
     vector<FieldCycle> fields;
     QSet<int> aboard;

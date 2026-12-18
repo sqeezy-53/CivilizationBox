@@ -1,8 +1,19 @@
 #include "world.h"
 Person *World::person(int id) {
+    if (id <= 0)
+        return nullptr;
+    // IDs can be sparse. Validate the cached slot after deaths or vector compaction.
+    if (lookup.empty())
+        lookup.resize(65536);
+    int &slot = lookup[id & 65535];
+    if (slot < int(people.size()) && people[slot].id == id)
+        return &people[slot];
     auto i =
         std::lower_bound(people.begin(), people.end(), id, [](const Person &a, int j) { return a.id < j; });
-    return i != people.end() && i->id == id ? &*i : nullptr;
+    if (i == people.end() || i->id != id)
+        return nullptr;
+    slot = int(i - people.begin());
+    return &*i;
 }
 void World::spawn(int p, int race, int count) {
     if (p < 0 || p >= n * n || !map[p].land())
@@ -481,7 +492,7 @@ void World::citizens() {
     reap();
 }
 void World::reap() {
-    std::erase_if(people, [&](auto &a) {
+    auto deaths = std::erase_if(people, [&](auto &a) {
         if (a.hp > 0)
             return false;
         familyIndex.insert(a.id, int(dead.size()));
@@ -497,6 +508,8 @@ void World::reap() {
         familyIndex.clear();
     }
     census();
+    if (!deaths)
+        return;
     for (auto &a : people)
         if (a.mate && !person(a.mate))
             a.mate = 0;
@@ -698,6 +711,7 @@ void World::tick() {
     day++;
     advanceHazards();
     forecast();
+    transport();
     streets();
     if (rules[Weather] && day % Year == 1) {
         for (int i = 0; i < 256; i++) {

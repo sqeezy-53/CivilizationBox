@@ -90,7 +90,8 @@ int World::approach(Person &a, int dest, int reach) {
                 if (!open(j) || (k == 0 && (traffic[j] >= 2 || j == a.last)))
                     continue;
                 int first = k == 0 ? j : cur.first;
-                if (dist(j, dest) <= reach || (base > 80 && length(x + dx, y + dy) < base)) {
+                if (max(abs(x + dx - tx), abs(y + dy - ty)) <= reach ||
+                    (base > 80 && length(x + dx, y + dy) < base)) {
                     best = first;
                     solved = true;
                     break;
@@ -106,6 +107,13 @@ int World::approach(Person &a, int dest, int reach) {
     }
     if (best == p)
         return p;
+    // A faster second step only on a straight, clear paved stretch.
+    if (((a.id + day) & 1) && pavedAt(p) && pavedAt(best) && !traffic[best] && dist(best, dest) > reach) {
+        int step = best - p, q = best + step;
+        if ((abs(step) == 1 || abs(step) == n) && q >= 0 && q < n * n && dist(q, best) == 1 && pavedAt(q) &&
+            !traffic[q] && dist(q, dest) < dist(best, dest))
+            best = q;
+    }
     if (traffic[best] >= 2 && traffic[best] >= traffic[p])
         return p;
     if (traffic[p])

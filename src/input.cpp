@@ -36,7 +36,14 @@ void Game::speed(int i) {
     rate = i;
     lesson(3);
 }
+void Game::toggleBridge(){
+    bool enable=!bridgeTool;
+    choose(Look);
+    bridgeTool=enable;
+    if(enable) toastMsg(tr2("Наведите на воду между берегами · ЛКМ строить","Hover over water between banks · click to build"));
+}
 void Game::choose(int i) {
+    bridgeTool=false;
     dossier = 0;
     route.clear();
     controlPrev = -1;
@@ -210,8 +217,13 @@ void Game::inspectAt(int p) {
         lesson(4);
         return;
     }
+    if(w.spanAt(p))return;
+    for(auto &v:w.fleet)
+        if(!v.route.empty() && w.dist(p,v.route[v.step])<=1){
+            inspect=Ship;selected=v.town;sub=-2-v.kind;return;
+        }
     for (auto &l : w.links)
-        if (l.sea && w.rules[Trade] && l.relation >= 0 && w.dist(p, l.route[l.leg]) <= 1) {
+        if ((l.sea?l.built:l.captain) && w.rules[Trade] && l.relation >= 0 && w.dist(p, l.route[l.leg]) <= 1) {
             inspect = Ship;
             selected = l.a;
             sub = l.b;
@@ -534,10 +546,11 @@ void Game::apply(int p) {
     lesson(1);
 }
 void Game::reconcile() {
+    w.checkSpans();
     std::erase_if(w.links, [&](auto &l) {
         for (int p : l.route)
-            if (l.sea ? !w.map[p].water() && p != l.route.front() && p != l.route.back() : !w.map[p].land())
-                return true;
+            if (l.sea ? !w.map[p].water() && p != l.route.front() && p != l.route.back() : !w.map[p].land()){
+                w.releaseCargo(l);return true;}
         return false;
     });
     for (int i = 0; i < int(w.towns.size()); i++) {
@@ -649,6 +662,12 @@ void Game::mousePressEvent(QMouseEvent *e) {
         return;
     }
     if (e->button() == Qt::LeftButton) {
+        if(bridgeTool){
+            auto b=w.crossing(p);
+            if(!b.length){toastMsg(tr2("Нужны два берега, технология и материалы","Check banks, technology and supplies"));return;}
+            w.spans.push_back(b);dirty=true;bridgeTool=false;
+            selected=p;inspect=Cell;scroll=0;return;
+        }
         if (pickRealm >= 0 && p < int(lands.size())) {
             int i = lands[p];
             if (i >= 0) {
@@ -759,6 +778,13 @@ void Game::keyPressEvent(QKeyEvent *e) {
         if (k == Qt::Key_Escape)
             skipEnd = 0;
         return;
+    }
+    if(page==Play && k==Qt::Key_F3 && !e->isAutoRepeat()){
+        monitor=!monitor; sampleTime.restart();sampleFrames=sampleTicks=0;sampleMs=0;performance.clear();return;
+    }
+    if(page==Play && bridgeTool && k==Qt::Key_Escape){bridgeTool=false;return;}
+    if(page==Play && k==Qt::Key_B && !e->isAutoRepeat() && search.isEmpty() && !e->modifiers() && std::find(opt.keys.begin(),opt.keys.end(),k)==opt.keys.end()){
+        toggleBridge();return;
     }
     if (page == Play && k == Qt::Key_F6 && !e->isAutoRepeat()) {
         cinema = !cinema;
