@@ -37,6 +37,7 @@ int diagnostics(Game &a, QString dir) {
         a.opt.names = false;
         int kinds = 0, crops = 0, goods = 0, swim = 0, passengers = 0, landed = 0, kids = 0;
         bool saved = false, night = false;
+        QSet<int> playing, chats, asleep;
         auto view = [&](int p, QString name) {
             a.focus(p, 42);
             a.zoom = a.target;
@@ -75,8 +76,14 @@ int diagnostics(Game &a, QString dir) {
                     else
                         passengers++;
                 }
-                if (p.job == Child && p.act == Playing && p.pos != p.prev)
+                if (p.job == Child && p.act == Playing && p.pos != p.prev) {
                     kids++;
+                    playing.insert(p.id);
+                }
+                if (p.job == Child && p.act == Talking && p.goal >= 0 && a.w.dist(p.pos, p.goal) == 1)
+                    chats.insert(p.id);
+                if (p.job == Child && p.inside && p.act == Resting && a.w.night())
+                    asleep.insert(p.id);
                 if (p.act == Playing && a.w.map[p.pos].water() && !a.w.map[p.pos].road && !swim++)
                     view(p.pos, "swimming");
             }
@@ -90,9 +97,10 @@ int diagnostics(Game &a, QString dir) {
                 goods += l.moved;
         std::cout << "fleet " << kinds << " crops " << crops << " goods " << goods << " passenger arrivals "
                   << passengers << " new town arrivals " << landed << " swim " << swim << " child moves "
-                  << kids << " audio " << a.audio.phase << std::endl;
+                  << kids << " unique " << playing.size() << " talking " << chats.size() << " sleeping "
+                  << asleep.size() << " audio " << a.audio.phase << std::endl;
         check(saved && kinds == 15 && crops == 15 && goods > 0 && passengers > 0 && landed > 0 && swim > 0 &&
-                  kids > 0,
+                  kids > 0 && !chats.empty() && !asleep.isEmpty() && !playing.intersect(asleep).isEmpty(),
               "archipelago");
         return 0;
     }

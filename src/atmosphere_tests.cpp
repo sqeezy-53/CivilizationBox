@@ -7,6 +7,29 @@ static void require(bool ok, const char *text) {
 }
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    World lane;
+    lane.n = 32;
+    lane.map.resize(32 * 32);
+    lane.day = 23;
+    lane.towns.resize(1);
+    lane.towns[0].count = 5;
+    int post = lane.at(12, 12);
+    for (int x = 0; x <= 6; x++) {
+        auto &u = lane.map[post + x];
+        u.g = Plain;
+        u.road = 1;
+    }
+    lane.lamps.push_back({post, 0, 3, 1});
+    lane.relight();
+    require(lane.lit(post - 3), "lamp reaches original street edge");
+    lane.map[post + lane.n + 1].road = 3;
+    require(lane.lampSide(post) == -1, "lamp switches to unobstructed side");
+    lane.map[post + lane.n + 1].road = 0;
+    lane.map[post + lane.n].road = 3;
+    lane.streets();
+    require(lane.lamps.front().pos == post + 1 && lane.lampSide(post + 1) == 1 && lane.lit(post + 4) &&
+                !lane.lit(post - 3),
+            "roof obstruction moves post and illumination together");
     World w;
     int total = 0, events = 0;
     array<int, 10> days{};

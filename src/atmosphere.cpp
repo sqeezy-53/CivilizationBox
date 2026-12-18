@@ -134,8 +134,6 @@ int World::lampSide(int p) const {
 void World::streets() {
     if (std::erase_if(lamps, [&](auto &l) { return !towns[l.town].count || map[l.pos].road != 1; }))
         relight();
-    if (day % 6 != 0)
-        return;
     bool moved = false;
     for (auto &l : lamps)
         if (!lampSide(l.pos)) {
@@ -157,6 +155,8 @@ void World::streets() {
         }
     if (moved)
         relight();
+    if (day % 6 != 0)
+        return;
     for (int i = 0; i < int(towns.size()); i++) {
         auto &t = towns[i];
         if (t.count < 12 || t.homeless || t.stock[Wood] < 12 || t.stock[Stone] < 5)

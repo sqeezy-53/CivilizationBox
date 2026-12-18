@@ -377,8 +377,36 @@ void Game::render() {
                 if (w.night())
                     for (auto &l : w.lamps)
                         if (l.state == 1) {
-                            auto pt = screen(l.pos) + QPointF(.33 * w.lampSide(l.pos) * z, -.443 * z);
-                            stampImage(art.halo, pt, z * l.radius * 2, .5);
+                            auto street = screen(l.pos);
+                            double radius = z * l.radius;
+                            if (!QRectF(-radius, -radius, sw + 2 * radius, sh + 2 * radius).contains(street))
+                                continue;
+                            int side = w.lampSide(l.pos);
+                            auto foot = street + QPointF(.33 * side * z, .23 * z);
+                            // Compress the cached falloff toward nearby walls without hard clip edges.
+                            double left = radius, right = radius, front = radius;
+                            for (int dy = 0; dy <= l.radius + 1; ++dy)
+                                for (int dx = -l.radius; dx <= l.radius; ++dx) {
+                                    int q = w.offset(l.pos, dx, dy);
+                                    if (q < 0 || w.map[q].road != 3)
+                                        continue;
+                                    double x = dx - .33 * side;
+                                    if (dy <= 2) {
+                                        double &reach = x < 0 ? left : right;
+                                        reach = min(reach, z * max(.75, abs(x) - .15));
+                                    } else if (abs(x) < 1.5)
+                                        front = min(front, z * (dy - 1.));
+                                }
+                            double half = art.halo.width() * .5;
+                            for (int col = 0; col < 2; ++col)
+                                for (int row = 0; row < 2; ++row)
+                                    g->drawImage(QRectF(foot.x() - (col ? 0 : left),
+                                                        foot.y() - (row ? 0 : radius), col ? right : left,
+                                                        row ? front : radius),
+                                                 art.halo, QRectF(col * half, row * half, half, half));
+                            if (!side)
+                                continue;
+                            auto pt = foot - QPointF(0, .673 * z);
                             stampImage(art.halo, pt, z * 1.35, .5);
                             g->fillRect(QRectF(pt.x() - z * .10, pt.y() - z * .12, z * .22, z * .23),
                                         rgb(0xfff5aa));

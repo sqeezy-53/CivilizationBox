@@ -65,10 +65,15 @@ void World::citizens() {
     beginTraffic();
     int available = cap - int(people.size());
     vector<vector<int>> singles(towns.size());
-    QHash<int, vector<int>> playGroups;
+    // Snapshot positions so followers see the same playground regardless of update order.
+    QHash<int, vector<std::pair<int, int>>> playGroups;
+    QHash<int, int> playSlot;
     for (auto &kid : people)
-        if (kid.job == Child && kid.town >= 0 && !kid.inside)
-            playGroups[kid.town].push_back(kid.id);
+        if (kid.job == Child && kid.town >= 0 && !kid.inside && !kid.commute && !aboard.contains(kid.id)) {
+            auto &group = playGroups[kid.town];
+            playSlot.insert(kid.id, int(group.size()));
+            group.emplace_back(kid.id, kid.pos);
+        }
     vector<Person> children;
     vector<array<int, 12>> jobs(towns.size());
     for (auto &a : people)
@@ -273,7 +278,8 @@ void World::citizens() {
         // A scheduled break must not cancel an in-progress trip. A worker
         // close to the destination finishes the shift before heading back.
         bool nearWork = onTask && hour < 17 && dist(a.pos, a.goal) <= 4 && dist(a.pos, home) + hour < 22;
-        bool bedtime = night || (returningSoon && !finishWork && !nearWork && !a.amount);
+        bool bedtime = night || (a.job == Child && evening && hour >= 16) ||
+                       (returningSoon && !finishWork && !nearWork && !a.amount);
         if (a.inside || a.commute || bedtime || a.energy < 12 || (a.act == Resting && a.energy < 80)) {
             if (!a.inside && a.home >= 0 && a.commute < 12) {
                 if (!a.commute) {
@@ -305,12 +311,12 @@ void World::citizens() {
             continue;
         }
         a.energy = max(0, a.energy - (a.trait == 9 || a.race == 3 ? 1 : 2));
-        if (!a.amount && !finishWork && !nearWork && evening) {
+        if (!a.amount && !finishWork && !nearWork && evening && (day + a.family) % 4 < 2) {
             int kin = a.mate ? a.mate : (a.pa ? a.pa : a.pb);
             auto *partner = kin ? person(kin) : nullptr;
             if (partner && partner->town == a.town && !partner->inside && dist(a.pos, partner->pos) <= 2) {
                 a.act = Talking;
-                a.goal = -1;
+                a.goal = partner->pos;
                 a.taskEnd = 0;
                 a.mood = min(100, a.mood + 10);
                 continue;
@@ -333,25 +339,54 @@ void World::citizens() {
             if (map[a.pos].water())
                 continue;
         }
-        if (a.job == Child && !evening && !night && hour < 10 && !a.amount) {
-            auto &group = playGroups[a.town];
-            if (!group.empty()) {
-                int lead = group[(day / 5 + (a.id % 3) * 3) % group.size()];
-                auto *other = person(lead);
-                if (other && !other->inside && dist(other->pos, home) < 9) {
-                    int q = other->pos;
-                    if (lead == a.id || dist(q, a.pos) < 2) {
-                        auto seed = hash32(lead + day / 5);
-                        q = offset(home, int(seed % 9) - 4, int(seed / 11 % 9) - 4);
+        if (a.job == Child && !evening && !night && !a.amount && playSlot.contains(a.id)) {
+            const auto &group = playGroups[a.town];
+            int slot = playSlot.value(a.id), first = slot / 4 * 4;
+            int count = min(4, int(group.size()) - first);
+            int round = day / 6;
+            int leader = first + round % count;
+            auto [lead, target] = group[leader];
+            if (dist(target, home) < 9 && map[target].walk()) {
+                // Short conversations only when the children have actually met.
+                if (day % 6 == 5 && count > 1) {
+                    bool met = false;
+                    for (int k = first; k < first + count; ++k) {
+                        if (k == slot || dist(a.pos, group[k].second) != 1)
+                            continue;
+                        a.act = Talking;
+                        a.goal = group[k].second;
+                        met = true;
+                        a.mood = min(100, a.mood + 3);
+                        break;
                     }
-                    if (q >= 0 && map[q].walk() && traffic[q] < 2 && q != a.last) {
+                    if (met)
+                        continue;
+                }
+                // Rotate leaders. Leave one round for school and public spaces.
+                if ((round + first / 4) % 4 != 3) {
+                    int q = target;
+                    if (lead == a.id || dist(q, a.pos) < 2) {
+                        q = -1;
+                        for (int k = 0; k < 8; ++k) {
+                            auto seed = hash32(U(a.id) * 37 + U(round) * 11 + k);
+                            int dest = offset(home, int(seed % 9) - 4, int(seed / 11 % 9) - 4);
+                            if (dest >= 0 && map[dest].walk() && !map[dest].water() && traffic[dest] < 2 &&
+                                dest != a.last && dest != a.pos) {
+                                q = dest;
+                                break;
+                            }
+                        }
+                    }
+                    if (q >= 0 && q != a.last && traffic[q] < 2) {
                         a.goal = q;
                         a.act = Playing;
-                        a.pos = approach(a, q, 0);
-                        a.mood = min(100, a.mood + 2);
+                        a.pos = approach(a, q, lead == a.id || q != target ? 0 : 1);
+                        if (a.pos != a.prev)
+                            a.mood = min(100, a.mood + 2);
                         continue;
                     }
-                }
+                } else if (day % 6 == 0)
+                    a.goal = -1;
             }
         }
         if (!a.amount && !finishWork && !nearWork && ((breakTime && !onTask) || a.job == Child || evening)) {
@@ -379,7 +414,9 @@ void World::citizens() {
             a.pos = approach(a, a.goal, 1);
             if (dist(a.pos, a.goal) <= 1) {
                 a.mood = min(100, a.mood + 5);
-                if (a.job == Child && t.b[School] && !rnd(20))
+                if (a.job == Child && t.b[School] && !rnd(20) &&
+                    std::any_of(t.houses.begin(), t.houses.end(),
+                                [&](auto &h) { return h.kind == School && h.pos == a.goal; }))
                     a.skill = min(99, a.skill + 1);
             }
             continue;

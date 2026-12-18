@@ -317,7 +317,8 @@ void Game::actors() {
             face = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2;
             facing.insert(a.id, face);
         }
-        if (!moving && a.act == Working && a.goal >= 0 && a.taskEnd > w.day && w.dist(a.pos, a.goal) == 1) {
+        if (!moving && (a.act == Talking || (a.act == Working && a.taskEnd > w.day)) && a.goal >= 0 &&
+            w.dist(a.pos, a.goal) == 1) {
             int x = a.goal % w.n - a.pos % w.n, y = a.goal / w.n - a.pos / w.n;
             face = x > 0 ? 1 : x < 0 ? 3 : y > 0 ? 0 : 2;
             facing.insert(a.id, face);
@@ -349,6 +350,8 @@ void Game::actors() {
         if (!moving && z > 12) {
             if (a.act == Resting)
                 s *= .86 + .018 * sin(motionTime * 2.8 + a.id);
+            else if (a.act == Talking)
+                s *= 1. + .04 * sin(motionTime * 6 + a.id);
             else if (a.act == Working && a.taskEnd > w.day && a.goal >= 0)
                 b.ry() += s * .047 * sin(motionTime * 8. + a.id);
         }
