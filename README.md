@@ -4,9 +4,9 @@
 
 **Офлайн-песочница цивилизации для Linux: создайте мир, поселите народы и наблюдайте за историей**
 
-[![Версия](https://img.shields.io/badge/версия-1.0.0--rc4-2f74c0)](../../releases/tag/v1.0.0-rc4)
+[![Версия](https://img.shields.io/badge/версия-1.0.0--rc4-2f74c0)](https://github.com/sqeezy-53/CivilizationBox/releases/tag/v1.0.0-rc4)
 [![Лицензия](https://img.shields.io/badge/лицензия-GPL--3.0--only-brightgreen)](LICENSE)
-[![Платформа](https://img.shields.io/badge/платформа-Linux%20x86__64-555)](../../releases/tag/v1.0.0-rc4)
+[![Платформа](https://img.shields.io/badge/платформа-Arch%2F CachyOS%20x86__64-555)](https://github.com/sqeezy-53/CivilizationBox/releases/tag/v1.0.0-rc4)
 [![C++20](https://img.shields.io/badge/язык-C%2B%2B20-blue)](CMakeLists.txt)
 [![Qt 6](https://img.shields.io/badge/инструменты-Qt%206-41cd52)](CMakeLists.txt)
 
@@ -41,16 +41,20 @@ Civilization Box — «божья перспектива» в оконном м�
 
 Больше кадров: [screenshots/gameplay](screenshots/gameplay), [screenshots/rc4](screenshots/rc4), [screenshots/population](screenshots/population), [screenshots/kingdoms](screenshots/kingdoms), [screenshots/disasters](screenshots/disasters).
 
-## Установка и запуск (Linux x86_64)
+## Установка и запуск (Arch Linux / CachyOS x86_64)
 
 ### Скачать готовую сборку
 
-Скачайте архив релиза **[v1.0.0-rc4](../../releases/tag/v1.0.0-rc4)**: `CivilizationBox-1.0.0-RC4-linux-x86_64.tar.gz` (рядом прилагается файл `SHA256SUMS`).
+Основная платформа готового бинарного файла — **Arch Linux / CachyOS x86_64**. Создайте пустую папку, скачайте в неё архив релиза и его контрольную сумму и проверьте сумму:
 
 ```sh
+mkdir -p ~/civilization-box && cd ~/civilization-box
+curl -LO https://github.com/sqeezy-53/CivilizationBox/releases/download/v1.0.0-rc4/CivilizationBox-1.0.0-RC4-linux-x86_64.tar.gz
+curl -LO https://github.com/sqeezy-53/CivilizationBox/releases/download/v1.0.0-rc4/CivilizationBox-1.0.0-RC4-linux-x86_64.tar.gz.sha256
+sha256sum -c CivilizationBox-1.0.0-RC4-linux-x86_64.tar.gz.sha256   # должно напечатать «: OK»
 tar xzf CivilizationBox-1.0.0-RC4-linux-x86_64.tar.gz
 cd CivilizationBox-1.0.0-RC4-linux-x86_64
-./install-deps.sh   # Arch Linux / CachyOS: установит Qt6 автоматически
+./install-deps.sh   # Arch Linux / CachyOS: установит Qt6 автоматически (понадобится root)
 ./run.sh             # запуск игры
 ```
 
@@ -75,14 +79,14 @@ ctest --test-dir build --output-on-failure   # необязательно
 
 | | Минимум | Рекомендуется |
 |---|---|---|
-| ОС | Linux x86_64, ядро с glibc ≥ 2.38 | Arch Linux, CachyOS (проверено) |
+| ОС | Arch Linux / CachyOS x86_64 (проверено), glibc ≥ 2.38 | CachyOS (актуальная сборка) |
 | Qt | Qt 6 (модули Widgets, Multimedia) | Qt 6.12.1 |
 | libstdc++ | GLIBCXX_3.4.32 (GCC 14+) | GCC 16.x |
 | Память | 2 ГБ RAM | 4 ГБ+ (карты 1024+) |
 | Окно | 1024×600 | 1280×720 и больше |
 | Шрифт | системный с кириллицей | Fira Sans |
 
-Готовый бинарный файл из релиза собран на Arch/CachyOS с Qt 6.12.1 и glibc-2.38+. На дистрибутивах со старыми библиотеками (Ubuntu 22.04 и подобнее) надёжнее собрать из исходников.
+Готовый бинарный файл из релиза проверен только на Arch Linux / CachyOS x86_64 (сборка на Qt 6.12.1, glibc 2.38+). На других дистрибутивах совместимость не проверялась; там надёжнее собрать из исходников.
 
 ## Управление
 
